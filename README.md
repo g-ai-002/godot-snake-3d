@@ -108,8 +108,9 @@ GitHub Pages 这类无法设置 COOP/COEP 响应头的静态托管。
 
 推送 `v*` tag 或手动触发工作流后，CI 会把 Web 产物发布到 `gh-pages` 分支
 （首次使用需在仓库 Settings → Pages 中选择该分支）：tag 构建进入
-`vX.Y.Z/` 目录并保留历史版本，手动触发进入 `debug/`，同时重新生成站点索引页
-与 `versions.json`，Web ZIP 也会作为 Release 附件上传。
+`vX.Y.Z/` 目录，但站点只保留最近 3 个 MINOR 版本（每个 MINOR 取最新一次发布），
+手动触发进入 `debug/`，同时重新生成站点索引页与 `versions.json`；`gh-pages`
+每次发布都压缩成一次提交，Web ZIP 也会作为 Release 附件上传。
 
 ## 目录结构
 
