@@ -1,7 +1,7 @@
 extends Node3D
 
 ## 贪吃蛇 3D 主控制器：网格逻辑、状态机、固定镜头、环境与 3D 特效调度。
-## 白底、无天空无雾、无阴影与动态光源，只有一盏主光 + 环境光，突出资产材质。
+## 白底、无天空无雾、无阴影与动态光源，固定一套防御塔同款配色，无主题切换。
 
 const COUNTDOWN_TIME := 3.0
 const POWERUP_CHANCE := 0.28
@@ -26,11 +26,11 @@ const EFFECT_LABELS := {
 }
 const POWERUPS := ["speed_up", "slow_down", "shield", "magnet", "double"]
 const POWERUP_COLORS := {
-	"speed_up": Color("#ffd166"),
-	"slow_down": Color("#6ec6ff"),
-	"shield": Color("#c09bff"),
-	"magnet": Color("#ff8fd1"),
-	"double": Color("#ffe066"),
+	"speed_up": Color("#F2A03D"),
+	"slow_down": Color("#3E7FA6"),
+	"shield": Color("#4C8F3B"),
+	"magnet": Color("#C84520"),
+	"double": Color("#F6E27A"),
 }
 
 const SIZES := [15, 20, 25]
@@ -45,8 +45,7 @@ var cols := 20
 var rows := 20
 var speed_ms := 200
 var level_index := 0
-var theme_id := "neon"
-var colors: Dictionary
+var colors: Dictionary = Palette.colors()
 
 var cells: Array[Vector2i] = []
 var previous_cells: Array[Vector2i] = []
@@ -122,9 +121,6 @@ func _load_settings() -> void:
 	if not SPEEDS.has(speed_ms):
 		speed_ms = 200
 	level_index = clampi(SaveData.level, 0, BoardLogic.level_count() - 1)
-	theme_id = SaveData.theme_id
-	if not Palette.DATA.has(theme_id):
-		theme_id = "neon"
 	best = SaveData.best
 
 
@@ -136,10 +132,10 @@ func _build_environment() -> void:
 	# 白底环境：纯色背景 + 均匀环境光，不设天空与雾，突出资产本身的材质
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_COLOR
-	_environment.background_color = Color(0.96, 0.96, 0.94)
+	_environment.background_color = Color("#FBF7EA")
 
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = Color(0.95, 0.95, 0.93)
+	_environment.ambient_light_color = Color(0.95, 0.94, 0.9)
 	_environment.ambient_light_energy = 1.0
 
 	var world := WorldEnvironment.new()
@@ -545,10 +541,6 @@ func _cycle_option(key: String) -> void:
 		"level":
 			level_index = (level_index + 1) % BoardLogic.level_count()
 			SaveData.level = level_index
-		"theme":
-			theme_id = Palette.next_id(theme_id)
-			SaveData.theme_id = theme_id
-			_apply_theme()
 	SaveData.save_data()
 	_setup_board()
 	_spawn_food()
@@ -562,7 +554,6 @@ func _update_menu_texts() -> void:
 	hud.set_option("size", "棋盘大小 · %s" % SIZE_LABELS[maxi(size_index, 0)])
 	hud.set_option("speed", "移动速度 · %s" % SPEED_LABELS[maxi(speed_index, 0)])
 	hud.set_option("level", "关卡 · %s" % BoardLogic.LEVEL_NAMES[level_index])
-	hud.set_option("theme", "主题 · %s" % Palette.display_name(theme_id))
 	hud.set_level_description(
 		"%s —— %s" % [
 			BoardLogic.LEVEL_NAMES[level_index],
@@ -579,7 +570,7 @@ func _toggle_mute() -> void:
 
 
 func _apply_theme() -> void:
-	colors = Palette.get_theme(theme_id)
+	colors = Palette.colors()
 
 	hud.apply_theme(colors)
 	postfx.configure(colors, not _is_forward_plus())

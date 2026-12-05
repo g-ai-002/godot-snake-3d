@@ -6,11 +6,11 @@ extends Node3D
 ## 角度都能一眼定位食物。
 
 const KIND_COLORS := {
-	"speed_up": Color("#ffd166"),
-	"slow_down": Color("#6ec6ff"),
-	"shield": Color("#c09bff"),
-	"magnet": Color("#ff8fd1"),
-	"double": Color("#ffe066"),
+	"speed_up": Color("#F2A03D"),
+	"slow_down": Color("#3E7FA6"),
+	"shield": Color("#4C8F3B"),
+	"magnet": Color("#C84520"),
+	"double": Color("#F6E27A"),
 }
 
 const MODEL_PATHS := {
@@ -23,7 +23,7 @@ const MODEL_PATHS := {
 }
 const MODEL_SIZE := 0.52
 
-var colors: Dictionary = Palette.get_theme("neon")
+var colors: Dictionary = Palette.colors()
 var kind := ""
 
 var _pivot: Node3D
