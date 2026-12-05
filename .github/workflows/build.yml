@@ -62,6 +62,14 @@ jobs:
           echo "GODOT=$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
           echo "✅ Godot 已就绪"
 
+      - name: 🐍 生成 3D 蛇形资产
+        run: |
+          set -euo pipefail
+          npm install -g forma-3d@0.4.5
+          mkdir -p assets/models
+          forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+          ls -lh assets/models
+
       - name: 📥 导入资源
         run: |
           set -euo pipefail
@@ -95,6 +103,14 @@ jobs:
           7z x -y templates.tpz -o"$APPDATA/Godot/export_templates" > /dev/null
           mv "$APPDATA/Godot/export_templates/templates" "$APPDATA/Godot/export_templates/${GODOT_VERSION}.stable"
           echo "✅ Godot 与导出模板已就绪"
+
+      - name: 🐍 生成 3D 蛇形资产
+        run: |
+          set -euo pipefail
+          npm install -g forma-3d@0.4.5
+          mkdir -p assets/models
+          forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+          ls -lh assets/models
 
       - name: 📥 导入资源
         run: |
@@ -176,6 +192,14 @@ jobs:
           /tmp/fonttools-venv/bin/pip install --quiet --disable-pip-version-check fonttools
           /tmp/fonttools-venv/bin/python tools/subset_web_font.py
           ls -lh assets/fonts
+
+      - name: 🐍 生成 3D 蛇形资产
+        run: |
+          set -euo pipefail
+          npm install -g forma-3d@0.4.5
+          mkdir -p assets/models
+          forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+          ls -lh assets/models
 
       - name: 📥 导入资源
         run: |

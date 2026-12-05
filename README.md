@@ -14,6 +14,7 @@
 - 程序化星空天幕、四角光柱与体积雾光锥、ACES 色调映射与七级泛光
 - 屏幕后处理：色差、暗角、电影调色、胶片颗粒，死亡时降饱和 + 闪红
 - 自由视角：右键拖动环绕、滚轮缩放、Q/E 转动，进食推镜与死亡抖动
+- 主菜单顶部有 forma-3d 建模的 3D 蛇形展示窗，资产在 CI 构建时自动生成
 - 开局倒计时、暂停、结算、新纪录、最高分持久化，键盘与触屏滑动操作
 
 ## 下载
@@ -106,6 +107,21 @@ python -m http.server 8000 --directory build/web
 预设关闭了线程支持（`variant/thread_support=false`），可以直接部署到
 GitHub Pages 这类无法设置 COOP/COEP 响应头的静态托管。
 
+## 3D 资产（forma-3d）
+
+主菜单顶部的 3D 蛇形展示模型由 [forma-3d](https://www.npmjs.com/package/forma-3d)
+建模：几何源码 `tools/snake.forma`（纯文本入库），构建时用 `forma-3d` 编译成
+`assets/models/snake.glb`（二进制不入库，已被 `.gitignore` 忽略，与字体子集同一
+模式）。CI 的三个作业都会在 Godot 导入资源前执行：
+
+```bash
+npm install -g forma-3d@0.4.5
+forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+```
+
+本地想预览/调试展示窗时执行同样命令即可；`scripts/showcase_view.gd` 在资产缺失
+时会自动隐藏展示窗，不影响游戏运行。
+
 推送 `v*` tag 或手动触发工作流后，CI 会把 Web 产物发布到 `gh-pages` 分支
 （首次使用需在仓库 Settings → Pages 中选择该分支）：tag 构建进入
 `vX.Y.Z/` 目录，但站点只保留最近 3 个 MINOR 版本（每个 MINOR 取最新一次发布），
@@ -125,6 +141,7 @@ GitHub Pages 这类无法设置 COOP/COEP 响应头的静态托管。
 │   ├── camera_rig.gd     # 3D 轨道相机、景深、推镜与抖动
 │   ├── postfx.gd         # 屏幕后处理层（色差/暗角/调色/颗粒）
 │   ├── hud.gd            # HUD、菜单、暂停、结算
+│   ├── showcase_view.gd  # 主菜单 3D 展示窗（加载 forma-3d 生成的 snake.glb）
 │   ├── game.gd           # 状态机、网格推进、输入、环境与特效
 │   ├── palette.gd        # 三套配色
 │   ├── synth.gd          # PCM 合成
@@ -141,7 +158,9 @@ GitHub Pages 这类无法设置 COOP/COEP 响应头的静态托管。
 │   ├── trail.gdshader    # 地面拖尾
 │   ├── sky.gdshader      # 程序化星空
 │   └── postfx.gdshader   # 屏幕后处理
-├── tools/subset_web_font.py   # 生成 Web 中文字体子集（CI 使用）
+├── tools/
+│   ├── subset_web_font.py     # 生成 Web 中文字体子集（CI 使用）
+│   └── snake.forma            # forma-3d 建模源码（CI 编译成 snake.glb）
 ├── .github/
 │   ├── pages/index.template.html  # gh-pages 站点索引页模板
 │   └── workflows/build.yml        # 冒烟测试 + Windows/Web 构建 + Release
@@ -189,6 +208,8 @@ Web 端拿不到系统字体，所以 `scripts/ui_font.gd` 会优先加载
 - 环境升级：程序化星空、7 级 Glow、SSAO、SSR、体积雾、景深与 ACES 分级
 - 新增屏幕后处理层（色差、暗角、电影调色、颗粒），Compatibility 下补偿泛光
 - 进食推镜、死亡降饱和与更克制的雾/环境光，暗部对比明显增强
+- 主菜单新增 forma-3d 建模的 3D 蛇形展示窗：`tools/snake.forma` 入库，CI 构建时
+  编译出 `assets/models/snake.glb`（不入库），资产缺失时展示窗自动隐藏
 
 ### v0.2.0
 
