@@ -9,6 +9,7 @@ signal resume_pressed
 signal restart_pressed
 signal menu_pressed
 signal mute_toggled(muted: bool)
+signal speed_toggled(mode: int)
 
 var muted := false
 
@@ -28,6 +29,8 @@ var _over_best: Label
 var _over_record: Label
 var _menu_best: Label
 var _mute_button: Button
+var _speed_buttons: Array[Button] = []
+var speed_mode := 0
 
 
 func build(best: int, is_muted: bool) -> void:
@@ -128,14 +131,41 @@ func _build_menu() -> void:
 	var start := _button("开始游戏")
 	start.pressed.connect(func() -> void: start_pressed.emit())
 	buttons.add_child(start)
+	var toggles := HBoxContainer.new()
+	toggles.add_theme_constant_override("separation", 10)
+	buttons.add_child(toggles)
+	_add_speed_button(toggles)
 	_mute_button = _button("音效：开", 18)
 	_mute_button.custom_minimum_size = Vector2(110, 46)
 	_mute_button.pressed.connect(func() -> void:
 		set_muted(not muted)
 		mute_toggled.emit(muted)
 	)
-	buttons.add_child(_mute_button)
+	toggles.add_child(_mute_button)
 	box.add_child(_label("WASD / 方向键 转向 · 滚轮缩放视角", 14, Palette.UI_DIM))
+
+
+## 速度档位按钮：悠闲 / 标准 / 疾速 循环，菜单与暂停面板共用一套。
+func _add_speed_button(parent: Control) -> void:
+	var button := _button("", 18)
+	button.custom_minimum_size = Vector2(110, 46)
+	button.pressed.connect(func() -> void:
+		speed_mode = (speed_mode + 1) % SaveData.SPEED_MODES
+		speed_toggled.emit(speed_mode)
+	)
+	parent.add_child(button)
+	_speed_buttons.append(button)
+	_refresh_speed_buttons()
+
+
+func set_speed(mode: int) -> void:
+	speed_mode = clampi(mode, 0, SaveData.SPEED_MODES - 1)
+	_refresh_speed_buttons()
+
+
+func _refresh_speed_buttons() -> void:
+	for button in _speed_buttons:
+		button.text = "速度：%s" % SaveData.speed_name()
 
 
 func _build_game_hud() -> void:
@@ -200,6 +230,11 @@ func _build_pause() -> void:
 	var resume := _button("继续")
 	resume.pressed.connect(func() -> void: resume_pressed.emit())
 	box.add_child(resume)
+	var toggles := HBoxContainer.new()
+	toggles.add_theme_constant_override("separation", 10)
+	toggles.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(toggles)
+	_add_speed_button(toggles)
 	var to_menu := _button("回到菜单")
 	to_menu.pressed.connect(func() -> void: menu_pressed.emit())
 	box.add_child(to_menu)

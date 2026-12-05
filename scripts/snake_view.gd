@@ -14,14 +14,11 @@ const HEAD_YAW_OFFSET := 0.0
 
 var _segments: Array[Node3D] = []
 var _fall_tween: Tween
-var _pulse_tween: Tween
 
 
 func clear_all() -> void:
 	if _fall_tween != null and _fall_tween.is_valid():
 		_fall_tween.kill()
-	if _pulse_tween != null and _pulse_tween.is_valid():
-		_pulse_tween.kill()
 	for segment in _segments:
 		segment.queue_free()
 	_segments.clear()
@@ -49,19 +46,6 @@ func sync(cells: Array[Vector2i], prev_cells: Array[Vector2i], t: float) -> void
 			var move := to - from
 			if move.length_squared() > 0.0001:
 				segment.rotation.y = atan2(-move.z, move.x) + HEAD_YAW_OFFSET
-
-
-## 吃到食物时蛇头的脉冲。
-func pulse() -> void:
-	if _segments.is_empty():
-		return
-	var head := _segments[0]
-	if _pulse_tween != null and _pulse_tween.is_valid():
-		_pulse_tween.kill()
-	head.scale = Vector3.ONE
-	_pulse_tween = create_tween()
-	_pulse_tween.tween_property(head, "scale", Vector3.ONE * 1.22, 0.09)
-	_pulse_tween.tween_property(head, "scale", Vector3.ONE, 0.16)
 
 
 ## 坠入虚空：整条蛇滑出边界后下坠。

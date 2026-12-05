@@ -210,6 +210,73 @@ func test_game_flow() -> void:
 	check(turn_result != game.Step.DEAD, "贴边直行出界但已排队转向时不应误判死亡")
 	check(game.snake.cells[0] == Vector2i(13, 8), "贴边转向后蛇头进入 (13,8)")
 
+	# 死亡只触发一次：坠落后重复 _run_step 不再重置坠落计时或重复结算
+	game.start_game()
+	game.begin_play()
+	game.board.rocks.clear()
+	game.snake.cells = [Vector2i(Board.SIZE - 1, 2)] as Array[Vector2i]
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
+	game._run_step(false)
+	check(game.state == game.State.FALLING, "出界进入坠落状态")
+	game._run_step(false)
+	game._run_step(false)
+	check(game.fall_left == game.FALL_TIME, "重复死亡不重置坠落计时")
+	check(game.state == game.State.FALLING, "重复死亡不重复结算")
+
+	# auto_tick 大步长一帧内死亡同样只处理一次
+	game.start_game()
+	game.begin_play()
+	game.auto_tick = true
+	game.snake.cells = [Vector2i(Board.SIZE - 1, 5)] as Array[Vector2i]
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
+	game.advance(0.8)
+	check(game.state == game.State.FALLING, "大步长死亡进入坠落")
+	check(game.fall_left == game.FALL_TIME, "大步长坠落计时为满值")
+	game.auto_tick = false
+
+	# BFS 尾节语义：成长步尾节不让开时视为障碍
+	var wall := {}
+	for x in Board.SIZE:
+		wall[Vector2i(x, 6)] = true
+	var tail_cell := Vector2i(5, 6)
+	check(
+		game._bfs_reachable(Vector2i(5, 5), Vector2i(5, 7), wall, tail_cell, true),
+		"BFS：尾节让开时可穿越"
+	)
+	check(
+		not game._bfs_reachable(Vector2i(5, 5), Vector2i(5, 7), wall, tail_cell, false),
+		"BFS：尾节不让开时视为障碍"
+	)
+
+	# 速度档位：悠闲/标准/疾速 改变实际步进秒数
+	var saved_mode := SaveData.speed_mode
+	var base_seconds: float = game.step_ms / 1000.0
+	SaveData.speed_mode = 0
+	check(absf(game._step_seconds() - base_seconds * 1.5) < 0.0001, "悠闲档 ×1.5")
+	SaveData.speed_mode = 2
+	check(absf(game._step_seconds() - base_seconds * 0.72) < 0.0001, "疾速档 ×0.72")
+	SaveData.speed_mode = 1
+	check(absf(game._step_seconds() - base_seconds) < 0.0001, "标准档 ×1.0")
+	check(SaveData.pace_factor() == 1.0 and SaveData.speed_name() == "标准", "档位系数与名称")
+	check(SaveData.SPEED_MODES == 3 and SaveData.PACE_FACTORS.size() == 3, "档位表完整")
+	SaveData.speed_mode = 2
+	game.hud.set_speed(2)
+	check(
+		game.hud._speed_buttons.size() == 2
+			and game.hud._speed_buttons[0].text == "速度：疾速",
+		"HUD 速度按钮同步档位"
+	)
+	game.hud.speed_toggled.emit(1)
+	check(
+		SaveData.speed_mode == 1 and game.hud._speed_buttons[1].text == "速度：标准",
+		"速度切换信号写入存档并刷新按钮"
+	)
+	SaveData.speed_mode = saved_mode
+	SaveData.save_data()
+	check(true, "速度档位已还原")
+
 	# 重开重置
 	game.start_game()
 	check(game.score == 0 and game.snake.cells.size() == 3, "重开后分数与长度重置")

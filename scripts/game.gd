@@ -75,6 +75,12 @@ func _ready() -> void:
 		SaveData.save_data()
 		Sfx.set_muted(value)
 	)
+	hud.set_speed(SaveData.speed_mode)
+	hud.speed_toggled.connect(func(mode: int) -> void:
+		SaveData.speed_mode = mode
+		SaveData.save_data()
+		hud.set_speed(mode)
+	)
 	Sfx.set_muted(SaveData.muted)
 	Sfx.start_music()
 
@@ -99,9 +105,9 @@ func _build_environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.fog_enabled = true
 	environment.fog_light_color = Palette.FOG_COLOR
-	environment.fog_density = 0.012
-	environment.fog_sky_affect = 0.08
-	environment.fog_aerial_perspective = 0.3
+	environment.fog_density = 0.008
+	environment.fog_sky_affect = 0.05
+	environment.fog_aerial_perspective = 0.25
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.5
 	environment.glow_bloom = 0.05
@@ -115,7 +121,7 @@ func _build_sun() -> void:
 	sun.light_color = Palette.SUN_COLOR
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-34.0, -38.0, 0.0)
 
@@ -182,10 +188,11 @@ func _advance_menu(delta: float) -> void:
 		demo_respawn -= delta
 		if demo_respawn <= 0.0:
 			_reset_snake()
+			_sync_view()
 			return
 	_accum += delta
-	while _accum >= step_ms / 1000.0 and demo_respawn <= 0.0:
-		_accum -= step_ms / 1000.0
+	while _accum >= _step_seconds() and demo_respawn <= 0.0:
+		_accum -= _step_seconds()
 		_demo_think()
 		_run_step(true)
 
@@ -209,10 +216,11 @@ func _advance_playing(delta: float) -> void:
 			_move_food_to_cell()
 	if auto_tick:
 		_accum += delta
-		var step_seconds := step_ms / 1000.0
-		while _accum >= step_seconds:
+		var step_seconds := _step_seconds()
+		while _accum >= step_seconds and state == State.PLAYING:
 			_accum -= step_seconds
-			_run_step(false)
+			if _run_step(false) == Step.DEAD:
+				break
 	food_view.position = Game.cell_to_world(_active_food_cell())
 	hud.update_game(
 		score,
@@ -229,6 +237,11 @@ func _active_food_cell() -> Vector2i:
 
 func _speed_level() -> int:
 	return int((BASE_STEP_MS - step_ms) / STEP_RAMP_MS) + 1
+
+
+## 实际步进秒数：逻辑节奏 × 玩家选择的速度档位系数。
+func _step_seconds() -> float:
+	return step_ms / 1000.0 * SaveData.pace_factor()
 
 
 ## 执行一步逻辑并返回结果；由节奏循环、演示与测试共同调用。
@@ -253,7 +266,6 @@ func step_now() -> int:
 		score += BERRY_SCORE
 		berries_eaten += 1
 		step_ms = maxf(MIN_STEP_MS, BASE_STEP_MS - STEP_RAMP_MS * berries_eaten)
-		snake_view.pulse()
 		Sfx.play("eat")
 		_maybe_spawn_star()
 		_spawn_food()
@@ -264,7 +276,6 @@ func step_now() -> int:
 		star_cell = Vector2i(-999, -999)
 		star_left = 0.0
 		step_ms = maxf(MIN_STEP_MS, step_ms - STEP_RAMP_MS * 3.0)
-		snake_view.pulse()
 		Sfx.play("star")
 		food_view.configure("berry")
 		_spawn_food()
@@ -274,6 +285,8 @@ func step_now() -> int:
 
 ## 一次节奏 tick：菜单演示死亡自动重生，对局死亡进入坠落或直接结算。
 func _run_step(demo: bool) -> int:
+	if not demo and state != State.PLAYING:
+		return last_result
 	var result := step_now()
 	if result != Step.DEAD:
 		_sync_view()
@@ -305,7 +318,7 @@ func _finish_game() -> void:
 
 
 func _sync_view() -> void:
-	var step_seconds := step_ms / 1000.0
+	var step_seconds := _step_seconds()
 	var t := 0.0
 	if step_seconds > 0.0:
 		t = clampf(_accum / step_seconds, 0.0, 1.0)
@@ -377,6 +390,7 @@ func _demo_think() -> void:
 	var best_dir := snake.dir
 	var best_score := -1e9
 	var tail := snake.cells[snake.cells.size() - 1]
+	var tail_free := grow_debt == 0
 	var body := {}
 	for i in snake.cells.size() - 1:
 		body[snake.cells[i]] = true
@@ -384,14 +398,14 @@ func _demo_think() -> void:
 		var next := snake.cells[0] + option
 		if board.blocked(next):
 			continue
-		if body.has(next) and next != tail:
+		if body.has(next) and not (next == tail and tail_free):
 			continue
 		var eats := next == food_cell or (star_left > 0.0 and next == star_cell)
-		var reachable := _bfs_reachable(next, target, body, tail)
+		var reachable := _bfs_reachable(next, target, body, tail, tail_free)
 		var freedom := 0
 		for around: Vector2i in [option, _turn_left(option), _turn_right(option)]:
 			var neighbor := next + around
-			if not board.blocked(neighbor) and not (body.has(neighbor) and neighbor != tail):
+			if not board.blocked(neighbor) and not (body.has(neighbor) and not (neighbor == tail and tail_free)):
 				freedom += 1
 		var distance := float(absi(next.x - target.x) + absi(next.y - target.y))
 		var value := -distance + freedom * 0.35 + rng.randf_range(0.0, 0.4)
@@ -408,7 +422,7 @@ func _demo_think() -> void:
 
 
 ## 从 from 出发、把蛇身（除尾节）与岩石当障碍，能否走到 target。
-func _bfs_reachable(from: Vector2i, target: Vector2i, body: Dictionary, tail: Vector2i) -> bool:
+func _bfs_reachable(from: Vector2i, target: Vector2i, body: Dictionary, tail: Vector2i, tail_free := true) -> bool:
 	if from == target:
 		return true
 	var seen := { from: true }
@@ -421,7 +435,7 @@ func _bfs_reachable(from: Vector2i, target: Vector2i, body: Dictionary, tail: Ve
 				return true
 			if seen.has(nxt) or board.blocked(nxt):
 				continue
-			if body.has(nxt) and nxt != tail:
+			if body.has(nxt) and not (nxt == tail and tail_free):
 				continue
 			seen[nxt] = true
 			queue.append(nxt)
