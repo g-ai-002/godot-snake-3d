@@ -68,6 +68,8 @@ jobs:
           npm install -g forma-3d@0.4.5
           mkdir -p assets/models
           forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+          forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
+          forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
           ls -lh assets/models
 
       - name: 📥 导入资源
@@ -110,6 +112,8 @@ jobs:
           npm install -g forma-3d@0.4.5
           mkdir -p assets/models
           forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+          forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
+          forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
           ls -lh assets/models
 
       - name: 📥 导入资源
@@ -199,6 +203,8 @@ jobs:
           npm install -g forma-3d@0.4.5
           mkdir -p assets/models
           forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+          forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
+          forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
           ls -lh assets/models
 
       - name: 📥 导入资源

@@ -1,8 +1,8 @@
 class_name FoodView
 extends Node3D
 
-## 3D 食物/道具：自发光内核 + 悬浮光环 + 地面光环 + 冲天光柱 + 点光源 + 环绕粒子。
-## 光柱让玩家在任意镜头角度都能一眼定位食物。
+## 3D 食物/道具：forma-3d 苹果内核（缺资产时退回程序化球体）+ 悬浮光环 + 地面光环
+## + 冲天光柱 + 点光源 + 环绕粒子。光柱让玩家在任意镜头角度都能一眼定位食物。
 
 const KIND_COLORS := {
 	"speed_up": Color("#ffd166"),
@@ -12,11 +12,15 @@ const KIND_COLORS := {
 	"double": Color("#ffe066"),
 }
 
+const APPLE_MODEL_PATH := "res://assets/models/apple.glb"
+const APPLE_MODEL_SCALE := 0.55
+
 var colors: Dictionary = Palette.get_theme("neon")
 var kind := ""
 
 var _pivot: Node3D
 var _mesh: MeshInstance3D
+var _apple: Node3D
 var _material: ShaderMaterial
 var _ring: MeshInstance3D
 var _ring_material: StandardMaterial3D
@@ -39,6 +43,8 @@ func _ready() -> void:
 	_mesh = MeshInstance3D.new()
 	_mesh.material_override = _material
 	_pivot.add_child(_mesh)
+
+	_load_apple()
 
 	_ring_material = StandardMaterial3D.new()
 	_ring_material.emission_enabled = true
@@ -131,6 +137,10 @@ func configure(new_kind: String, new_colors: Dictionary) -> void:
 	_material.set_shader_parameter("core_color", color.lightened(0.55))
 	_mesh.mesh = _shape_mesh(kind)
 	_mesh.scale = Vector3(1.55, 1.0, 1.0) if kind == "double" else Vector3.ONE
+	var use_apple := kind == "" and _apple != null
+	_mesh.visible = not use_apple
+	if _apple != null:
+		_apple.visible = use_apple
 	_ring_material.albedo_color = Color(color, 0.35)
 	_ring_material.emission = color
 	_ground_ring_material.albedo_color = Color(color, 0.55)
@@ -200,4 +210,51 @@ func _shape_mesh(shape_kind: String) -> Mesh:
 			apple.height = 0.52
 			result = apple
 	_shape_cache[shape_kind] = result
+	return result
+
+
+func _load_apple() -> void:
+	if not ResourceLoader.exists(APPLE_MODEL_PATH):
+		return
+	var scene: PackedScene = load(APPLE_MODEL_PATH)
+	if scene == null:
+		return
+	var model := scene.instantiate() as Node3D
+	if model == null:
+		return
+	_apple = Node3D.new()
+	_apple.scale = Vector3.ONE * APPLE_MODEL_SCALE
+	_apple.visible = false
+	_pivot.add_child(_apple)
+	_apple.add_child(model)
+	_center_model(model, _apple)
+	# 苹果身套用游戏食物着色器跟随主题换色，果柄与叶子保留自带颜色
+	for mesh in _collect_meshes(model):
+		if String(mesh.name).to_lower().begins_with("apple"):
+			mesh.material_override = _material
+
+
+func _center_model(model: Node3D, container: Node3D) -> void:
+	var center := Vector3.ZERO
+	var count := 0
+	for mesh in _collect_meshes(model):
+		if mesh.mesh == null:
+			continue
+		var local := Transform3D.IDENTITY
+		var node: Node3D = mesh
+		while node != null and node != container:
+			local = node.transform * local
+			node = node.get_parent() as Node3D
+		center += (local * mesh.mesh.get_aabb()).get_center()
+		count += 1
+	if count > 0:
+		model.position = -center / float(count)
+
+
+func _collect_meshes(root: Node) -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	if root is MeshInstance3D:
+		result.append(root)
+	for child in root.get_children():
+		result.append_array(_collect_meshes(child))
 	return result

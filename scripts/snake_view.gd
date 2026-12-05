@@ -1,13 +1,16 @@
 class_name SnakeView
 extends Node3D
 
-## 3D 蛇：MultiMesh 圆柱蛇身（逐实例渐变）+ 球形关节 + 高细节蛇头 + 地面能量拖尾。
+## 3D 蛇：MultiMesh 圆柱蛇身（逐实例渐变）+ 球形关节 + forma-3d 蛇头 + 地面能量拖尾。
 ## 圆柱比方盒的法线更平滑，配合清漆与菲涅耳边光，看起来像发光的胶质生物。
 
 const MAX_INSTANCES := 1200
 const BODY_Y := 0.46
 const BODY_RADIUS := 0.4
 const TRAIL_POINTS := 22
+const HEAD_MODEL_PATH := "res://assets/models/snake_head.glb"
+const HEAD_MODEL_SCALE := 0.76
+const HEAD_MODEL_LIFT := 0.07
 
 var cols := 20
 var rows := 20
@@ -19,12 +22,11 @@ var _segment_multi: MultiMesh
 var _joint_multi: MultiMesh
 var _body_material: ShaderMaterial
 var _head: Node3D
+var _head_model: Node3D
 var _head_material: ShaderMaterial
-var _snout_material: ShaderMaterial
 var _eye_material: StandardMaterial3D
-var _crest_material: StandardMaterial3D
+var _pupil_material: StandardMaterial3D
 var _tongue_material: StandardMaterial3D
-var _jaw_material: StandardMaterial3D
 var _tongue: MeshInstance3D
 var _shield: MeshInstance3D
 var _shield_material: ShaderMaterial
@@ -109,96 +111,32 @@ func _build_head(body_shader: Shader) -> void:
 	_head_material.set_shader_parameter("roughness_value", 0.14)
 	_head_material.set_shader_parameter("metallic_value", 0.5)
 
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.5
-	head_mesh.height = 0.94
-	head_mesh.radial_segments = 28
-	head_mesh.rings = 14
-	var head_instance := MeshInstance3D.new()
-	head_instance.mesh = head_mesh
-	head_instance.material_override = _head_material
-	head_instance.scale = Vector3(1.06, 0.92, 1.16)
-	_head.add_child(head_instance)
-
-	# 吻部：让头不再是完美球体，正面更有“生物感”
-	_snout_material = ShaderMaterial.new()
-	_snout_material.shader = body_shader
-	_snout_material.set_shader_parameter("use_vertex_color", false)
-	_snout_material.set_shader_parameter("emission_energy", 1.7)
-	_snout_material.set_shader_parameter("ring_strength", 0.15)
-	var snout_mesh := SphereMesh.new()
-	snout_mesh.radius = 0.31
-	snout_mesh.height = 0.58
-	snout_mesh.radial_segments = 20
-	snout_mesh.rings = 10
-	var snout := MeshInstance3D.new()
-	snout.mesh = snout_mesh
-	snout.material_override = _snout_material
-	snout.position = Vector3(0.0, -0.06, 0.34)
-	snout.scale = Vector3(0.92, 0.72, 0.95)
-	_head.add_child(snout)
-
-	_jaw_material = StandardMaterial3D.new()
-	_jaw_material.roughness = 0.42
-	_jaw_material.metallic = 0.3
-	var jaw_mesh := SphereMesh.new()
-	jaw_mesh.radius = 0.3
-	jaw_mesh.height = 0.5
-	jaw_mesh.radial_segments = 18
-	jaw_mesh.rings = 8
-	var jaw := MeshInstance3D.new()
-	jaw.mesh = jaw_mesh
-	jaw.material_override = _jaw_material
-	jaw.position = Vector3(0.0, -0.22, 0.28)
-	jaw.scale = Vector3(0.9, 0.55, 0.86)
-	_head.add_child(jaw)
-
 	_eye_material = StandardMaterial3D.new()
 	_eye_material.emission_enabled = true
 	_eye_material.emission_energy_multiplier = 5.0
+	_eye_material.albedo_color = Color.WHITE
 	_eye_material.roughness = 0.08
 	_eye_material.metallic = 0.2
-	var pupil_material := StandardMaterial3D.new()
-	pupil_material.albedo_color = Color("#03070c")
-	pupil_material.roughness = 0.05
-	pupil_material.metallic = 0.1
-	for x in [-0.235, 0.235]:
-		var eye := MeshInstance3D.new()
-		var eye_mesh := SphereMesh.new()
-		eye_mesh.radius = 0.1
-		eye_mesh.height = 0.2
-		eye_mesh.radial_segments = 14
-		eye_mesh.rings = 7
-		eye.mesh = eye_mesh
-		eye.position = Vector3(x, 0.16, 0.34)
-		eye.material_override = _eye_material
-		_head.add_child(eye)
 
-		var pupil := MeshInstance3D.new()
-		var pupil_mesh := SphereMesh.new()
-		pupil_mesh.radius = 0.045
-		pupil_mesh.height = 0.09
-		pupil_mesh.radial_segments = 10
-		pupil_mesh.rings = 5
-		pupil.mesh = pupil_mesh
-		pupil.position = Vector3(x, 0.16, 0.42)
-		pupil.material_override = pupil_material
-		_head.add_child(pupil)
+	_pupil_material = StandardMaterial3D.new()
+	_pupil_material.albedo_color = Color("#03070c")
+	_pupil_material.roughness = 0.05
+	_pupil_material.metallic = 0.1
 
-	_crest_material = StandardMaterial3D.new()
-	_crest_material.emission_enabled = true
-	_crest_material.emission_energy_multiplier = 2.6
-	_crest_material.roughness = 0.24
-	_crest_material.metallic = 0.5
-	for side in [-1.0, 1.0]:
-		var fin := MeshInstance3D.new()
-		var fin_mesh := BoxMesh.new()
-		fin_mesh.size = Vector3(0.05, 0.3, 0.48)
-		fin.mesh = fin_mesh
-		fin.material_override = _crest_material
-		fin.position = Vector3(0.17 * side, 0.4, -0.16)
-		fin.rotation = Vector3(-0.32, 0.0, -0.34 * side)
-		_head.add_child(fin)
+	if not _build_head_model():
+		# 本地未生成 forma 资产时的兜底：一个发光球头，保证游戏可玩
+		_head_model = Node3D.new()
+		_head.add_child(_head_model)
+		var head_instance := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.5
+		head_mesh.height = 0.94
+		head_mesh.radial_segments = 28
+		head_mesh.rings = 14
+		head_instance.mesh = head_mesh
+		head_instance.material_override = _head_material
+		head_instance.scale = Vector3(1.06, 0.92, 1.16)
+		_head_model.add_child(head_instance)
 
 	_tongue_material = StandardMaterial3D.new()
 	_tongue_material.emission_enabled = true
@@ -232,6 +170,63 @@ func _build_head(body_shader: Shader) -> void:
 		RenderingServer.get_current_rendering_method() == "forward_plus"
 	)
 	_head.add_child(_head_spot)
+
+
+func _build_head_model() -> bool:
+	if not ResourceLoader.exists(HEAD_MODEL_PATH):
+		return false
+	var scene: PackedScene = load(HEAD_MODEL_PATH)
+	if scene == null:
+		return false
+	var model := scene.instantiate() as Node3D
+	if model == null:
+		return false
+	_head_model = Node3D.new()
+	# forma 头部朝 +X，游戏头朝 +Z（rotation.y = atan2(dir.x, dir.y)），转 -90° 对齐
+	_head_model.rotation.y = -PI * 0.5
+	_head_model.scale = Vector3.ONE * HEAD_MODEL_SCALE
+	_head_model.position = Vector3(0.0, HEAD_MODEL_LIFT, 0.0)
+	_head.add_child(_head_model)
+	_head_model.add_child(model)
+	_center_model(model, _head_model)
+	var themed := false
+	for mesh in _collect_meshes(model):
+		themed = true
+		var part := String(mesh.name).to_lower()
+		if part.begins_with("pup"):
+			mesh.material_override = _pupil_material
+		elif part.begins_with("eye"):
+			mesh.material_override = _eye_material
+		else:
+			mesh.material_override = _head_material
+	return themed
+
+
+func _center_model(model: Node3D, container: Node3D) -> void:
+	# 以可视包围盒中心对齐容器原点，模型内部原点在哪都不影响摆放
+	var center := Vector3.ZERO
+	var count := 0
+	for mesh in _collect_meshes(model):
+		if mesh.mesh == null:
+			continue
+		var local := Transform3D.IDENTITY
+		var node: Node3D = mesh
+		while node != null and node != container:
+			local = node.transform * local
+			node = node.get_parent() as Node3D
+		center += (local * mesh.mesh.get_aabb()).get_center()
+		count += 1
+	if count > 0:
+		model.position = -center / float(count)
+
+
+func _collect_meshes(root: Node) -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	if root is MeshInstance3D:
+		result.append(root)
+	for child in root.get_children():
+		result.append_array(_collect_meshes(child))
+	return result
 
 
 func _build_shield() -> void:
@@ -271,12 +266,8 @@ func apply_colors(new_colors: Dictionary) -> void:
 	colors = new_colors
 	_head_material.set_shader_parameter("albedo", colors["head"])
 	_head_material.set_shader_parameter("rim_color", colors["body"])
-	_snout_material.set_shader_parameter("albedo", colors["head"].darkened(0.12))
-	_snout_material.set_shader_parameter("rim_color", colors["body"])
 	_eye_material.emission = colors["accent"]
-	_crest_material.emission = colors["accent"]
 	_tongue_material.emission = colors["danger"]
-	_jaw_material.albedo_color = colors["body"].darkened(0.6)
 	_shield_material.set_shader_parameter("shield_color", colors["accent"])
 	_trail_material.set_shader_parameter("trail_color", colors["glow"])
 	_head_light.light_color = colors["body"]
@@ -291,7 +282,6 @@ func set_energy(value: float) -> void:
 	_energy = value
 	_body_material.set_shader_parameter("energy", value)
 	_head_material.set_shader_parameter("energy", value)
-	_snout_material.set_shader_parameter("energy", value)
 
 
 func update_snake(
@@ -358,20 +348,16 @@ func set_dead(value: bool) -> void:
 	else:
 		_head_material.set_shader_parameter("albedo", colors["head"])
 		_head_material.set_shader_parameter("rim_color", colors["body"])
-		_snout_material.set_shader_parameter("albedo", colors["head"].darkened(0.12))
 		_eye_material.emission = colors["accent"]
 		_eye_material.emission_energy_multiplier = 5.0
-		_crest_material.emission = colors["accent"]
 		_trail_material.set_shader_parameter("trail_color", colors["glow"])
 
 
 func _set_dead_look() -> void:
 	_head_material.set_shader_parameter("albedo", colors["danger"])
 	_head_material.set_shader_parameter("rim_color", colors["danger"])
-	_snout_material.set_shader_parameter("albedo", colors["danger"].darkened(0.15))
 	_eye_material.emission = colors["danger"]
 	_eye_material.emission_energy_multiplier = 9.0
-	_crest_material.emission = colors["danger"]
 	_trail_material.set_shader_parameter("trail_color", colors["danger"])
 
 

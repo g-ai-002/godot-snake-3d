@@ -9,7 +9,8 @@
 - 五种道具：加速、减速、护盾、磁铁、双倍分，HUD 显示剩余时间
 - 三套配色：霓虹、糖果、经典，天空、雾、棋盘、灯光与后处理会整体换色
 - 圆柱拼接的平滑蛇身 + 球形关节，清漆高光、菲涅耳边光与流动能量环
-- 高细节蛇头：吻部、下颌、发光眼睛、背鳍与吐信动画，自带移动聚光灯
+- forma-3d 建模的蛇头与苹果直接进入游戏：蛇头随主题换色，苹果内核跟随食物换色，
+  缺资产时自动退回程序化几何体
 - 湿滑金属棋盘：发光缝隙、扫光、微表面法线扰动，开启 SSR 时反射蛇身
 - 程序化星空天幕、四角光柱与体积雾光锥、ACES 色调映射与七级泛光
 - 屏幕后处理：色差、暗角、电影调色、胶片颗粒，死亡时降饱和 + 闪红
@@ -81,7 +82,7 @@ godot --headless --path . res://tests/smoke_test.tscn
 ```
 
 首次运行（或删除 `.godot` 后）需先执行 `--import` 生成全局类缓存，CI 已包含这一步。
-测试场景为 `tests/smoke_test.tscn`，共 68 项断言，退出码非 0 表示失败。
+测试场景为 `tests/smoke_test.tscn`，共 70 项断言（含 forma 资产加载 2 项），退出码非 0 表示失败。
 
 ## 导出
 
@@ -109,18 +110,28 @@ GitHub Pages 这类无法设置 COOP/COEP 响应头的静态托管。
 
 ## 3D 资产（forma-3d）
 
-主菜单顶部的 3D 蛇形展示模型由 [forma-3d](https://www.npmjs.com/package/forma-3d)
-建模：几何源码 `tools/snake.forma`（纯文本入库），构建时用 `forma-3d` 编译成
-`assets/models/snake.glb`（二进制不入库，已被 `.gitignore` 忽略，与字体子集同一
+游戏里的 forma 资产由 [forma-3d](https://www.npmjs.com/package/forma-3d) 建模：
+几何源码 `tools/*.forma`（纯文本入库），构建时用 `forma-3d` 编译成
+`assets/models/*.glb`（二进制不入库，已被 `.gitignore` 忽略，与字体子集同一
 模式）。CI 的三个作业都会在 Godot 导入资源前执行：
 
 ```bash
 npm install -g forma-3d@0.4.5
 forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
+forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
+forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
 ```
 
-本地想预览/调试展示窗时执行同样命令即可；`scripts/showcase_view.gd` 在资产缺失
-时会自动隐藏展示窗，不影响游戏运行。
+三个资产的用途：
+
+| 资产             | 几何源码                 | 用处                                                   |
+| ---------------- | ------------------------ | ------------------------------------------------------ |
+| `snake.glb`      | `tools/snake.forma`      | 主菜单展示窗整条蛇（`scripts/showcase_view.gd`）       |
+| `snake_head.glb` | `tools/snake_head.forma` | 游戏蛇头（`scripts/snake_view.gd`），随主题换色        |
+| `apple.glb`      | `tools/apple.forma`      | 普通食物内核（`scripts/food_view.gd`），跟随食物主题色 |
+
+本地想预览/调试时执行同样命令即可；资产缺失时展示窗自动隐藏、蛇头与食物退回
+程序化几何体，不影响游戏运行。
 
 推送 `v*` tag 或手动触发工作流后，CI 会把 Web 产物发布到 `gh-pages` 分支
 （首次使用需在仓库 Settings → Pages 中选择该分支）：tag 构建进入
@@ -160,7 +171,9 @@ forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
 │   └── postfx.gdshader   # 屏幕后处理
 ├── tools/
 │   ├── subset_web_font.py     # 生成 Web 中文字体子集（CI 使用）
-│   └── snake.forma            # forma-3d 建模源码（CI 编译成 snake.glb）
+│   ├── snake.forma            # forma-3d 建模源码（CI 编译成 snake.glb，菜单展示）
+│   ├── snake_head.forma       # forma-3d 建模源码（CI 编译成 snake_head.glb，游戏蛇头）
+│   └── apple.forma            # forma-3d 建模源码（CI 编译成 apple.glb，食物内核）
 ├── .github/
 │   ├── pages/index.template.html  # gh-pages 站点索引页模板
 │   └── workflows/build.yml        # 冒烟测试 + Windows/Web 构建 + Release
@@ -210,6 +223,9 @@ Web 端拿不到系统字体，所以 `scripts/ui_font.gd` 会优先加载
 - 进食推镜、死亡降饱和与更克制的雾/环境光，暗部对比明显增强
 - 主菜单新增 forma-3d 建模的 3D 蛇形展示窗：`tools/snake.forma` 入库，CI 构建时
   编译出 `assets/models/snake.glb`（不入库），资产缺失时展示窗自动隐藏
+- forma-3d 资产进入游戏：蛇头换成 `snake_head.glb`（头部随主题换色、保留吐信与
+  随行灯光），食物内核换成 `apple.glb`（跟随食物主题色），缺资产时自动退回
+  程序化几何体；冒烟测试补充资产加载断言
 
 ### v0.2.0
 
