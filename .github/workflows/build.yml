@@ -70,6 +70,13 @@ jobs:
           forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
           forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
           forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
+          forma-3d eval --scene --out assets/models/speed_up.glb tools/speed_up.forma
+          forma-3d eval --scene --out assets/models/slow_down.glb tools/slow_down.forma
+          forma-3d eval --scene --out assets/models/shield.glb tools/shield.forma
+          forma-3d eval --scene --out assets/models/magnet.glb tools/magnet.forma
+          forma-3d eval --scene --out assets/models/double.glb tools/double.forma
+          forma-3d eval --scene --out assets/models/tile_light.glb tools/tile_light.forma
+          forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
           ls -lh assets/models
 
       - name: 📥 导入资源
@@ -114,6 +121,13 @@ jobs:
           forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
           forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
           forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
+          forma-3d eval --scene --out assets/models/speed_up.glb tools/speed_up.forma
+          forma-3d eval --scene --out assets/models/slow_down.glb tools/slow_down.forma
+          forma-3d eval --scene --out assets/models/shield.glb tools/shield.forma
+          forma-3d eval --scene --out assets/models/magnet.glb tools/magnet.forma
+          forma-3d eval --scene --out assets/models/double.glb tools/double.forma
+          forma-3d eval --scene --out assets/models/tile_light.glb tools/tile_light.forma
+          forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
           ls -lh assets/models
 
       - name: 📥 导入资源
@@ -205,6 +219,13 @@ jobs:
           forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
           forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
           forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
+          forma-3d eval --scene --out assets/models/speed_up.glb tools/speed_up.forma
+          forma-3d eval --scene --out assets/models/slow_down.glb tools/slow_down.forma
+          forma-3d eval --scene --out assets/models/shield.glb tools/shield.forma
+          forma-3d eval --scene --out assets/models/magnet.glb tools/magnet.forma
+          forma-3d eval --scene --out assets/models/double.glb tools/double.forma
+          forma-3d eval --scene --out assets/models/tile_light.glb tools/tile_light.forma
+          forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
           ls -lh assets/models
 
       - name: 📥 导入资源

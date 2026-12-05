@@ -1,12 +1,13 @@
 class_name BoardView
 extends Node3D
 
-## 3D 棋盘：湿滑发光地面 + 厚底座 + 发光棱边墙体 + 传送门 + 四角光柱。
-## 四角聚光灯配合体积雾形成光锥，是这一版“电影感”的主要来源。
+## 3D 棋盘：湿滑发光地面 + 厚底座 + 发光棱边墙体 + forma 装饰瓦片环 + 传送门。
 
 const CELL := 1.0
 const WALL_HEIGHT := 0.9
 const GROUND_SIZE := 260.0
+const TILE_LIGHT_PATH := "res://assets/models/tile_light.glb"
+const TILE_DARK_PATH := "res://assets/models/tile_dark.glb"
 
 var cols := 20
 var rows := 20
@@ -25,6 +26,9 @@ var _wall_cap: MultiMeshInstance3D
 var _wall_material: ShaderMaterial
 var _rim: Node3D
 var _pillars: Node3D
+var _tiles: Node3D
+var _tile_light_multi: MultiMeshInstance3D
+var _tile_dark_multi: MultiMeshInstance3D
 var _portal_root: Node3D
 var _portal_material: StandardMaterial3D
 var _portal_disc_material: StandardMaterial3D
@@ -105,6 +109,15 @@ func _ready() -> void:
 	_pillars = Node3D.new()
 	add_child(_pillars)
 
+	_tiles = Node3D.new()
+	add_child(_tiles)
+	_tile_light_multi = MultiMeshInstance3D.new()
+	_tile_dark_multi = MultiMeshInstance3D.new()
+	_tile_light_multi.extra_cull_margin = 64.0
+	_tile_dark_multi.extra_cull_margin = 64.0
+	_tiles.add_child(_tile_light_multi)
+	_tiles.add_child(_tile_dark_multi)
+
 	_portal_material = StandardMaterial3D.new()
 	_portal_material.emission_enabled = true
 	_portal_material.emission_energy_multiplier = 5.0
@@ -166,6 +179,7 @@ func configure(
 	_rebuild_walls()
 	_rebuild_rim()
 	_rebuild_pillars()
+	_rebuild_tiles()
 	_rebuild_portals()
 
 
@@ -241,7 +255,6 @@ func _rebuild_pillars() -> void:
 	glow_material.emission_enabled = true
 	glow_material.emission_energy_multiplier = 4.0
 
-	var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 	var offset := Vector2(cols, rows) * 0.5 + Vector2(2.4, 2.4)
 	var corners := [
 		[Vector3(-offset.x, 0.0, -offset.y), colors["accent"]],
@@ -277,18 +290,83 @@ func _rebuild_pillars() -> void:
 		ring.material_override = ring_mat
 		_pillars.add_child(ring)
 
-		var spot := SpotLight3D.new()
-		spot.position = base + Vector3(0.0, 3.5, 0.0)
-		spot.light_color = tint
-		spot.light_energy = 5.0
-		spot.spot_range = 30.0
-		spot.spot_angle = 42.0
-		spot.spot_angle_attenuation = 1.3
-		spot.light_volumetric_fog_energy = 1.3
-		spot.shadow_enabled = forward_plus and base.x > 0.0 and base.z > 0.0
-		spot.light_specular = 0.6
-		_pillars.add_child(spot)
-		spot.look_at(Vector3(0.0, 0.0, 0.0), Vector3.UP)
+
+func _rebuild_tiles() -> void:
+	# forma 棋盘瓦片在棋盘外圈铺一圈棋盘格 curb，装饰棋盘边缘
+	var light_mesh := _tile_mesh(TILE_LIGHT_PATH)
+	var dark_mesh := _tile_mesh(TILE_DARK_PATH)
+	_setup_tile_multi(_tile_light_multi, light_mesh)
+	_setup_tile_multi(_tile_dark_multi, dark_mesh)
+	if light_mesh == null or dark_mesh == null:
+		return
+
+	# 与棋盘格同一套格点：i ∈ [-1, cols]，j ∈ [-1, rows]，取最外圈
+	var light_positions: Array[Transform3D] = []
+	var dark_positions: Array[Transform3D] = []
+	for i in range(-1, cols + 1):
+		for j in range(-1, rows + 1):
+			if i >= 0 and i < cols and j >= 0 and j < rows:
+				continue
+			var position := Vector3(
+				i + 0.5 - cols * 0.5,
+				0.0,
+				j + 0.5 - rows * 0.5
+			)
+			if (i + j) % 2 == 0:
+				light_positions.append(Transform3D(Basis(), position))
+			else:
+				dark_positions.append(Transform3D(Basis(), position))
+	_fill_tile_multi(_tile_light_multi, light_positions)
+	_fill_tile_multi(_tile_dark_multi, dark_positions)
+
+
+func _tile_mesh(path: String) -> Mesh:
+	if not ResourceLoader.exists(path):
+		return null
+	var scene: PackedScene = load(path)
+	if scene == null:
+		return null
+	var node := scene.instantiate()
+	var mesh := _find_mesh(node)
+	if node != null:
+		node.free()
+	return mesh
+
+
+func _find_mesh(root: Node) -> Mesh:
+	if root is MeshInstance3D and root.mesh != null:
+		return root.mesh
+	for child in root.get_children():
+		var mesh := _find_mesh(child)
+		if mesh != null:
+			return mesh
+	return null
+
+
+func _setup_tile_multi(multi_instance: MultiMeshInstance3D, mesh: Mesh) -> void:
+	if mesh == null:
+		multi_instance.visible = false
+		return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = 0
+	multi_instance.multimesh = multi
+
+
+func _fill_tile_multi(multi_instance: MultiMeshInstance3D, transforms: Array[Transform3D]) -> void:
+	var multi := multi_instance.multimesh
+	if multi == null or multi.mesh == null:
+		return
+	# 瓦片 GLB 原点在底面，直接把底面贴到 y=0，顶面略高于棋盘形成边缘 curb
+	var aabb := multi.mesh.get_aabb()
+	var lift := -aabb.position.y
+	multi.instance_count = transforms.size()
+	for i in transforms.size():
+		var transform := transforms[i]
+		transform.origin.y += lift
+		multi.set_instance_transform(i, transform)
+	multi_instance.visible = not transforms.is_empty()
 
 
 func _rebuild_portals() -> void:
