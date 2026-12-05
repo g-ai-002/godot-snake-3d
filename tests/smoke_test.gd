@@ -17,6 +17,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_test_layouts()
 	_test_synth()
+	_test_assets()
 	await _test_game_flow()
 	_report()
 
@@ -72,6 +73,23 @@ func _test_synth() -> void:
 	var music := Synth.music()
 	_check(music.loop_mode == AudioStreamWAV.LOOP_FORWARD, "BGM 为循环流")
 	_check(music.get_length() > 6.0, "BGM 长度超过 6 秒")
+
+
+func _test_assets() -> void:
+	print("· forma 资产")
+	for path in ["res://assets/models/snake_head.glb", "res://assets/models/apple.glb"]:
+		# 本地没跑 forma-3d 时允许缺失（CI 构建时一定会生成）
+		if not ResourceLoader.exists(path):
+			print("  [SKIP] 未生成 ", path)
+			continue
+		var packed: PackedScene = load(path)
+		var instantiated := false
+		if packed != null:
+			var node := packed.instantiate()
+			instantiated = node != null
+			if node != null:
+				node.free()
+		_check(instantiated, "加载并实例化 %s" % path)
 
 
 func _test_game_flow() -> void:
