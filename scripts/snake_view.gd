@@ -2,7 +2,7 @@ class_name SnakeView
 extends Node3D
 
 ## 3D 蛇：MultiMesh 圆柱蛇身（逐实例渐变）+ 球形关节 + forma-3d 蛇头 + 地面能量拖尾。
-## 自发光主题色直给，视觉保持简洁，把注意力留给棋盘与走位。
+## 自发光收敛为点缀，主体交给灯光与顶点色，纹理清晰可读。
 
 const MAX_INSTANCES := 1200
 const BODY_Y := 0.46
@@ -47,10 +47,10 @@ func _ready() -> void:
 	_body_material = ShaderMaterial.new()
 	_body_material.shader = body_shader
 	_body_material.set_shader_parameter("albedo", Color.WHITE)
-	_body_material.set_shader_parameter("emission_energy", 1.6)
+	_body_material.set_shader_parameter("emission_energy", 0.45)
 	_body_material.set_shader_parameter("use_vertex_color", true)
-	_body_material.set_shader_parameter("roughness_value", 0.16)
-	_body_material.set_shader_parameter("metallic_value", 0.55)
+	_body_material.set_shader_parameter("roughness_value", 0.4)
+	_body_material.set_shader_parameter("metallic_value", 0.1)
 
 	# 身体：圆柱沿 Y 轴，用四元数把它旋转到线段方向，串起来就是无接缝的蛇身
 	_segment_multi = MultiMesh.new()
@@ -104,13 +104,13 @@ func _build_head(body_shader: Shader) -> void:
 	_head_material = ShaderMaterial.new()
 	_head_material.shader = body_shader
 	_head_material.set_shader_parameter("use_vertex_color", false)
-	_head_material.set_shader_parameter("emission_energy", 2.1)
-	_head_material.set_shader_parameter("roughness_value", 0.14)
-	_head_material.set_shader_parameter("metallic_value", 0.5)
+	_head_material.set_shader_parameter("emission_energy", 1.0)
+	_head_material.set_shader_parameter("roughness_value", 0.35)
+	_head_material.set_shader_parameter("metallic_value", 0.15)
 
 	_eye_material = StandardMaterial3D.new()
 	_eye_material.emission_enabled = true
-	_eye_material.emission_energy_multiplier = 5.0
+	_eye_material.emission_energy_multiplier = 3.0
 	_eye_material.albedo_color = Color.WHITE
 	_eye_material.roughness = 0.08
 	_eye_material.metallic = 0.2
@@ -137,7 +137,7 @@ func _build_head(body_shader: Shader) -> void:
 
 	_tongue_material = StandardMaterial3D.new()
 	_tongue_material.emission_enabled = true
-	_tongue_material.emission_energy_multiplier = 2.0
+	_tongue_material.emission_energy_multiplier = 1.4
 	_tongue_material.roughness = 0.3
 	_tongue = MeshInstance3D.new()
 	var tongue_mesh := BoxMesh.new()
@@ -342,17 +342,15 @@ func set_dead(value: bool) -> void:
 		_set_dead_look()
 	else:
 		_head_material.set_shader_parameter("albedo", colors["head"])
-		_head_material.set_shader_parameter("rim_color", colors["body"])
 		_eye_material.emission = colors["accent"]
-		_eye_material.emission_energy_multiplier = 5.0
+		_eye_material.emission_energy_multiplier = 3.0
 		_trail_material.set_shader_parameter("trail_color", colors["glow"])
 
 
 func _set_dead_look() -> void:
 	_head_material.set_shader_parameter("albedo", colors["danger"])
-	_head_material.set_shader_parameter("rim_color", colors["danger"])
 	_eye_material.emission = colors["danger"]
-	_eye_material.emission_energy_multiplier = 9.0
+	_eye_material.emission_energy_multiplier = 5.0
 	_trail_material.set_shader_parameter("trail_color", colors["danger"])
 
 

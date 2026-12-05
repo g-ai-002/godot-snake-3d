@@ -149,18 +149,18 @@ func _build_environment() -> void:
 
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_environment.ambient_light_sky_contribution = 0.9
-	_environment.ambient_light_energy = 0.35
+	_environment.ambient_light_energy = 0.85
 	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_environment.background_energy_multiplier = 0.55
+	_environment.background_energy_multiplier = 1.0
 
 	_environment.fog_enabled = true
 	_environment.fog_light_color = Color("#0a1424")
-	_environment.fog_light_energy = 0.5
-	_environment.fog_density = 0.0018
-	_environment.fog_sky_affect = 0.15
+	_environment.fog_light_energy = 0.3
+	_environment.fog_density = 0.0008
+	_environment.fog_sky_affect = 0.1
 	_environment.fog_height = 0.6
-	_environment.fog_height_density = 0.03
-	_environment.fog_aerial_perspective = 0.35
+	_environment.fog_height_density = 0.012
+	_environment.fog_aerial_perspective = 0.2
 
 	if _is_forward_plus():
 		_environment.ssao_enabled = true
@@ -242,7 +242,7 @@ func _build_atmosphere() -> void:
 	_dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_dust_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_dust_material.albedo_color = Color(1.0, 1.0, 1.0, 0.55)
+	_dust_material.albedo_color = Color(1.0, 1.0, 1.0, 0.28)
 
 	var mote := SphereMesh.new()
 	mote.radius = 0.022
@@ -252,7 +252,7 @@ func _build_atmosphere() -> void:
 	mote.material = _dust_material
 
 	_dust = GPUParticles3D.new()
-	_dust.amount = 140
+	_dust.amount = 60
 	_dust.lifetime = 14.0
 	_dust.preprocess = 6.0
 	_dust.process_material = _dust_process
@@ -695,8 +695,8 @@ func _apply_theme() -> void:
 		_sky_material.sky_horizon_color = colors["bg_top"].lightened(0.3)
 		_sky_material.ground_bottom_color = colors["bg_bottom"]
 		_sky_material.ground_horizon_color = colors["bg_bottom"].lightened(0.15)
-		_sky_material.sky_energy_multiplier = 0.55
-		_sky_material.ground_energy_multiplier = 0.3
+		_sky_material.sky_energy_multiplier = 1.0
+		_sky_material.ground_energy_multiplier = 0.6
 
 	_environment.fog_light_color = colors["bg_top"].lightened(0.12)
 	_fill_light.light_color = colors["glow"]
