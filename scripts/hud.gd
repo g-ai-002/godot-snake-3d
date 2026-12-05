@@ -135,7 +135,7 @@ func _build_menu() -> void:
 		mute_toggled.emit(muted)
 	)
 	buttons.add_child(_mute_button)
-	box.add_child(_label("WASD / 方向键 转向 · 拖拽或 Q E 旋转视角 · 滚轮缩放", 14, Palette.UI_DIM))
+	box.add_child(_label("WASD / 方向键 转向 · 滚轮缩放视角", 14, Palette.UI_DIM))
 
 
 func _build_game_hud() -> void:

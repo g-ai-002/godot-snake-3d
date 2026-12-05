@@ -117,6 +117,20 @@ func test_game_flow() -> void:
 			demo_ok = false
 	check(demo_ok, "演示蛇 10 步内未走出边界")
 
+	var ai_ate := false
+	var ai_food: Vector2i = game.food_cell
+	for i in 150:
+		game.advance(0.25)
+		if game.demo_respawn > 0.0:
+			game.advance(game.DEMO_RESPAWN)
+		if game.state != game.State.MENU:
+			game.enter_menu()
+			continue
+		if game.food_cell != ai_food:
+			ai_ate = true
+			break
+	check(ai_ate, "演示 AI 能在 150 步内追到食物（含外圈）")
+
 	game.start_game()
 	check(game.state == game.State.COUNTDOWN, "开始游戏进入倒计时")
 	game.begin_play()
@@ -185,6 +199,16 @@ func test_game_flow() -> void:
 	result = game._run_step(false)
 	check(result == game.Step.DEAD, "撞岩石判定死亡")
 	check(game.state == game.State.OVER, "撞岩石直接结算")
+
+	# 回归：贴边直行出界但已排队转向时，应按生效方向安全转向
+	game.board.rocks.clear()
+	game.snake.cells = [Vector2i(13, 7), Vector2i(12, 7)] as Array[Vector2i]
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
+	game.snake.queue_direction(Vector2i(0, 1))
+	var turn_result: int = game.step_now()
+	check(turn_result != game.Step.DEAD, "贴边直行出界但已排队转向时不应误判死亡")
+	check(game.snake.cells[0] == Vector2i(13, 8), "贴边转向后蛇头进入 (13,8)")
 
 	# 重开重置
 	game.start_game()
