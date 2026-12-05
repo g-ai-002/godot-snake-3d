@@ -1,6 +1,6 @@
 extends Node3D
 
-## 贪吃蛇 3D 主控制器：网格逻辑、状态机、镜头、光照环境与 3D 特效调度。
+## 贪吃蛇 3D 主控制器：网格逻辑、状态机、固定镜头、光照环境与 3D 特效调度。
 
 const COUNTDOWN_TIME := 3.0
 const POWERUP_CHANCE := 0.28
@@ -8,7 +8,6 @@ const BODY_Y := 0.46
 const POPUP_POOL_SIZE := 8
 const BURST_POOL_SIZE := 6
 const BURST_AMOUNT := 44
-const SKY_SHADER := preload("res://shaders/sky.gdshader")
 
 const EFFECT_DURATIONS := {
 	"speed_up": 6.0,
@@ -71,10 +70,8 @@ var rng := RandomNumberGenerator.new()
 
 var _best_at_start := 0
 var _touch_origin := Vector2.ZERO
-var _orbiting := false
 var _environment: Environment
 var _sky_material: ProceduralSkyMaterial
-var _sky_shader_material: ShaderMaterial
 var _key_light: DirectionalLight3D
 var _rim_light: DirectionalLight3D
 var _fill_light: OmniLight3D
@@ -146,14 +143,8 @@ func _build_environment() -> void:
 	_environment.background_mode = Environment.BG_SKY
 
 	var sky := Sky.new()
-	if _is_forward_plus() or RenderingServer.get_current_rendering_method() == "mobile":
-		_sky_shader_material = ShaderMaterial.new()
-		_sky_shader_material.shader = SKY_SHADER
-		sky.sky_material = _sky_shader_material
-	else:
-		# GL Compatibility 不支持 sky 着色器的部分特性，回退到程序化天空
-		_sky_material = ProceduralSkyMaterial.new()
-		sky.sky_material = _sky_material
+	_sky_material = ProceduralSkyMaterial.new()
+	sky.sky_material = _sky_material
 	_environment.sky = sky
 
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -161,20 +152,6 @@ func _build_environment() -> void:
 	_environment.ambient_light_energy = 0.35
 	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_environment.background_energy_multiplier = 0.55
-	_environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_environment.tonemap_exposure = 1.08
-	_environment.tonemap_white = 6.0
-
-	_environment.glow_enabled = true
-	_environment.glow_intensity = 0.9
-	_environment.glow_strength = 1.15
-	_environment.glow_bloom = 0.16
-	_environment.glow_hdr_threshold = 0.85
-	_environment.glow_hdr_scale = 2.0
-	_environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	var levels := [0.0, 0.45, 1.0, 1.0, 0.75, 0.45, 0.2]
-	for i in levels.size():
-		_environment.set_glow_level(i, levels[i])
 
 	_environment.fog_enabled = true
 	_environment.fog_light_color = Color("#0a1424")
@@ -197,16 +174,6 @@ func _build_environment() -> void:
 		_environment.ssr_fade_in = 0.12
 		_environment.ssr_fade_out = 0.2
 		_environment.ssr_depth_tolerance = 0.25
-
-		_environment.volumetric_fog_enabled = true
-		_environment.volumetric_fog_density = 0.0035
-		_environment.volumetric_fog_albedo = Color(0.3, 0.42, 0.5)
-		_environment.volumetric_fog_anisotropy = 0.35
-		_environment.volumetric_fog_length = 90.0
-		_environment.volumetric_fog_detail_spread = 1.6
-		_environment.volumetric_fog_ambient_inject = 0.1
-		_environment.volumetric_fog_sky_affect = 0.1
-		_environment.volumetric_fog_temporal_reprojection_enabled = true
 
 	_environment.adjustment_enabled = true
 	_environment.adjustment_brightness = 1.0
@@ -243,7 +210,6 @@ func _build_lights() -> void:
 	_fill_light.position = Vector3(0.0, 12.0, 0.0)
 	_fill_light.omni_range = 80.0
 	_fill_light.light_energy = 0.55
-	_fill_light.light_volumetric_fog_energy = 0.4
 	add_child(_fill_light)
 
 
@@ -299,7 +265,7 @@ func _build_atmosphere() -> void:
 func _process(delta: float) -> void:
 	match state:
 		State.MENU:
-			rig.target_yaw += delta * 0.12
+			pass
 		State.COUNTDOWN:
 			_process_countdown(delta)
 		State.PLAYING:
@@ -591,9 +557,6 @@ func _tick_effects(delta: float) -> void:
 # ---------------------------------------------------------------- 输入
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and _orbiting:
-		rig.orbit(event.relative)
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		_handle_key(event.keycode)
 	elif event is InputEventMouseButton:
@@ -609,8 +572,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_mouse(event: InputEventMouseButton) -> void:
 	match event.button_index:
-		MOUSE_BUTTON_RIGHT:
-			_orbiting = event.pressed
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed:
 				rig.zoom(-1)
@@ -634,10 +595,6 @@ func _handle_key(keycode: int) -> void:
 			_queue(Vector2i.LEFT)
 		KEY_RIGHT, KEY_D:
 			_queue(Vector2i.RIGHT)
-		KEY_Q:
-			rig.target_yaw += 0.2
-		KEY_E:
-			rig.target_yaw -= 0.2
 		KEY_SPACE:
 			if state == State.PLAYING or state == State.PAUSED:
 				toggle_pause()
@@ -733,12 +690,6 @@ func _toggle_mute() -> void:
 func _apply_theme() -> void:
 	colors = Palette.get_theme(theme_id)
 
-	if _sky_shader_material != null:
-		_sky_shader_material.set_shader_parameter("top_color", colors["bg_top"])
-		_sky_shader_material.set_shader_parameter("horizon_color", colors["bg_top"].lightened(0.22))
-		_sky_shader_material.set_shader_parameter("nebula_color", colors["glow"])
-		_sky_shader_material.set_shader_parameter("nebula_color_b", colors["accent_alt"])
-		_sky_shader_material.set_shader_parameter("nebula_strength", 0.4)
 	if _sky_material != null:
 		_sky_material.sky_top_color = colors["bg_top"].lightened(0.03)
 		_sky_material.sky_horizon_color = colors["bg_top"].lightened(0.3)
@@ -748,9 +699,6 @@ func _apply_theme() -> void:
 		_sky_material.ground_energy_multiplier = 0.3
 
 	_environment.fog_light_color = colors["bg_top"].lightened(0.12)
-	if _is_forward_plus():
-		_environment.volumetric_fog_albedo = colors["bg_top"].lightened(0.32)
-		_environment.volumetric_fog_emission = colors["glow"] * 0.03
 	_fill_light.light_color = colors["glow"]
 	_rim_light.light_color = colors["accent_alt"].lightened(0.2)
 

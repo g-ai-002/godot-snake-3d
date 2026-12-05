@@ -1,16 +1,12 @@
 class_name CameraRig
 extends Node3D
 
-## 可环绕的 3D 镜头：右键拖动 / Q E 调整方位，滚轮缩放，死亡时抖动。
-## 额外提供呼吸感、进食推镜与景深，让画面更像电影镜头而不是固定俯视。
+## 固定 3D 镜头：机位锁定面向玩家，只有滚轮缩放与进食推镜、死亡抖动。
 
 var base_distance := 30.0
 var distance := 30.0
 var target_distance := 30.0
-var yaw := 0.0
-var target_yaw := 0.0
 var pitch := deg_to_rad(55.0)
-var target_pitch := deg_to_rad(55.0)
 var shake := 0.0
 
 var _base_fov := 44.0
@@ -47,11 +43,6 @@ func configure(new_cols: int, new_rows: int) -> void:
 	_place()
 
 
-func orbit(relative: Vector2) -> void:
-	target_yaw -= relative.x * 0.006
-	target_pitch = clampf(target_pitch + relative.y * 0.004, deg_to_rad(24.0), deg_to_rad(80.0))
-
-
 func zoom(steps: int) -> void:
 	target_distance = clampf(
 		target_distance * pow(1.1, steps),
@@ -71,10 +62,7 @@ func add_punch(amount: float) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var smoothing := 1.0 - pow(0.0006, delta)
-	yaw = lerp_angle(yaw, target_yaw, smoothing)
-	pitch = lerpf(pitch, target_pitch, smoothing)
-	distance = lerpf(distance, target_distance, smoothing)
+	distance = lerpf(distance, target_distance, 1.0 - pow(0.0006, delta))
 
 	_punch = move_toward(_punch, 0.0, delta * 2.2)
 	camera.fov = _base_fov - _punch * 1.1
@@ -92,8 +80,8 @@ func _process(delta: float) -> void:
 
 
 func _place() -> void:
-	rotation = Vector3(0.0, yaw, 0.0)
-	# 极缓慢的呼吸位移，避免画面完全静止显得“死”
+	# 机位固定：方位角锁定为 0，俯仰固定，棋盘正对玩家
+	rotation = Vector3.ZERO
 	var breath_x := sin(_time * 0.43) * 0.06
 	var breath_y := sin(_time * 0.71) * 0.12
 	camera.position = Vector3(

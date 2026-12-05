@@ -2,7 +2,7 @@ class_name SnakeView
 extends Node3D
 
 ## 3D 蛇：MultiMesh 圆柱蛇身（逐实例渐变）+ 球形关节 + forma-3d 蛇头 + 地面能量拖尾。
-## 圆柱比方盒的法线更平滑，配合清漆与菲涅耳边光，看起来像发光的胶质生物。
+## 自发光主题色直给，视觉保持简洁，把注意力留给棋盘与走位。
 
 const MAX_INSTANCES := 1200
 const BODY_Y := 0.46
@@ -49,7 +49,6 @@ func _ready() -> void:
 	_body_material.set_shader_parameter("albedo", Color.WHITE)
 	_body_material.set_shader_parameter("emission_energy", 1.6)
 	_body_material.set_shader_parameter("use_vertex_color", true)
-	_body_material.set_shader_parameter("ring_strength", 0.3)
 	_body_material.set_shader_parameter("roughness_value", 0.16)
 	_body_material.set_shader_parameter("metallic_value", 0.55)
 
@@ -106,8 +105,6 @@ func _build_head(body_shader: Shader) -> void:
 	_head_material.shader = body_shader
 	_head_material.set_shader_parameter("use_vertex_color", false)
 	_head_material.set_shader_parameter("emission_energy", 2.1)
-	_head_material.set_shader_parameter("rim_strength", 1.1)
-	_head_material.set_shader_parameter("ring_strength", 0.2)
 	_head_material.set_shader_parameter("roughness_value", 0.14)
 	_head_material.set_shader_parameter("metallic_value", 0.5)
 
@@ -157,13 +154,12 @@ func _build_head(body_shader: Shader) -> void:
 	_head_light.position = Vector3(0.0, 0.28, 0.1)
 	_head.add_child(_head_light)
 
-	# 头部聚光灯：在雾里打出一道锥形光，蛇走到哪亮到哪
+	# 头部聚光灯：照亮蛇头前方一小片地面
 	_head_spot = SpotLight3D.new()
 	_head_spot.light_energy = 4.5
 	_head_spot.spot_range = 9.0
 	_head_spot.spot_angle = 44.0
 	_head_spot.spot_angle_attenuation = 1.4
-	_head_spot.light_volumetric_fog_energy = 2.5
 	_head_spot.position = Vector3(0.0, 0.22, 0.15)
 	_head_spot.rotation_degrees = Vector3(-58.0, 180.0, 0.0)
 	_head_spot.shadow_enabled = (
@@ -265,7 +261,6 @@ func configure(new_cols: int, new_rows: int, new_colors: Dictionary) -> void:
 func apply_colors(new_colors: Dictionary) -> void:
 	colors = new_colors
 	_head_material.set_shader_parameter("albedo", colors["head"])
-	_head_material.set_shader_parameter("rim_color", colors["body"])
 	_eye_material.emission = colors["accent"]
 	_tongue_material.emission = colors["danger"]
 	_shield_material.set_shader_parameter("shield_color", colors["accent"])
