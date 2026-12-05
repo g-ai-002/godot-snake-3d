@@ -35,6 +35,7 @@ var _flash: ColorRect
 
 var _menu: Control
 var _menu_panel: PanelContainer
+var _showcase: ShowcaseView
 var _title: Label
 var _subtitle: Label
 var _best_menu: Label
@@ -153,6 +154,9 @@ func _build_menu() -> void:
 	_menu_panel = parts[1]
 	var box: VBoxContainer = parts[2]
 	_menu_panel.custom_minimum_size = Vector2(476, 0)
+
+	_showcase = ShowcaseView.new()
+	box.add_child(_showcase)
 
 	_title = _make_label("贪吃蛇", 46)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
