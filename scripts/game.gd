@@ -1,7 +1,7 @@
 extends Node3D
 
 ## 贪吃蛇 3D 主控制器：网格逻辑、状态机、固定镜头、环境与 3D 特效调度。
-## 无阴影、无动态光源，只有一盏主光 + 环境光，画面保持素净。
+## 白底、无天空无雾、无阴影与动态光源，只有一盏主光 + 环境光，突出资产材质。
 
 const COUNTDOWN_TIME := 3.0
 const POWERUP_CHANCE := 0.28
@@ -72,11 +72,7 @@ var rng := RandomNumberGenerator.new()
 var _best_at_start := 0
 var _touch_origin := Vector2.ZERO
 var _environment: Environment
-var _sky_material: ProceduralSkyMaterial
 var _key_light: DirectionalLight3D
-var _dust: GPUParticles3D
-var _dust_process: ParticleProcessMaterial
-var _dust_material: StandardMaterial3D
 
 # 飘字与爆散粒子常驻复用，避免每次吃食物都新建节点/材质/网格造成掉帧。
 var _popup_pool: Array[Label3D] = []
@@ -97,7 +93,6 @@ func _ready() -> void:
 	_load_settings()
 	_build_environment()
 	_build_lights()
-	_build_atmosphere()
 	_warm_effects()
 
 	hud.start_pressed.connect(start_game)
@@ -138,33 +133,14 @@ func _is_forward_plus() -> bool:
 
 
 func _build_environment() -> void:
+	# 白底环境：纯色背景 + 均匀环境光，不设天空与雾，突出资产本身的材质
 	_environment = Environment.new()
-	_environment.background_mode = Environment.BG_SKY
+	_environment.background_mode = Environment.BG_COLOR
+	_environment.background_color = Color(0.96, 0.96, 0.94)
 
-	var sky := Sky.new()
-	_sky_material = ProceduralSkyMaterial.new()
-	sky.sky_material = _sky_material
-	_environment.sky = sky
-
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_environment.ambient_light_sky_contribution = 0.9
-	_environment.ambient_light_energy = 0.85
-	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_environment.background_energy_multiplier = 1.0
-
-	_environment.fog_enabled = true
-	_environment.fog_light_color = Color("#0a1424")
-	_environment.fog_light_energy = 0.3
-	_environment.fog_density = 0.0008
-	_environment.fog_sky_affect = 0.1
-	_environment.fog_height = 0.6
-	_environment.fog_height_density = 0.012
-	_environment.fog_aerial_perspective = 0.2
-
-	_environment.adjustment_enabled = true
-	_environment.adjustment_brightness = 1.0
-	_environment.adjustment_contrast = 1.1
-	_environment.adjustment_saturation = 1.18
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.ambient_light_color = Color(0.95, 0.95, 0.93)
+	_environment.ambient_light_energy = 1.0
 
 	var world := WorldEnvironment.new()
 	world.environment = _environment
@@ -179,55 +155,6 @@ func _build_lights() -> void:
 	_key_light.light_color = Color("#fff1dd")
 	_key_light.shadow_enabled = false
 	add_child(_key_light)
-
-
-func _build_atmosphere() -> void:
-	_dust_process = ParticleProcessMaterial.new()
-	_dust_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	_dust_process.emission_box_extents = Vector3(14.0, 3.5, 14.0)
-	_dust_process.direction = Vector3(0.0, 1.0, 0.0)
-	_dust_process.spread = 60.0
-	_dust_process.initial_velocity_min = 0.05
-	_dust_process.initial_velocity_max = 0.22
-	_dust_process.gravity = Vector3(0.0, 0.02, 0.0)
-	_dust_process.scale_min = 0.4
-	_dust_process.scale_max = 1.2
-	_dust_process.lifetime_randomness = 0.7
-
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.75, 1.0])
-	ramp.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 0.0),
-		Color(1.0, 1.0, 1.0, 0.9),
-		Color(1.0, 1.0, 1.0, 0.7),
-		Color(1.0, 1.0, 1.0, 0.0),
-	])
-	var ramp_texture := GradientTexture1D.new()
-	ramp_texture.gradient = ramp
-	_dust_process.color_ramp = ramp_texture
-
-	_dust_material = StandardMaterial3D.new()
-	_dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_dust_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_dust_material.albedo_color = Color(1.0, 1.0, 1.0, 0.28)
-
-	var mote := SphereMesh.new()
-	mote.radius = 0.022
-	mote.height = 0.044
-	mote.radial_segments = 6
-	mote.rings = 3
-	mote.material = _dust_material
-
-	_dust = GPUParticles3D.new()
-	_dust.amount = 60
-	_dust.lifetime = 14.0
-	_dust.preprocess = 6.0
-	_dust.process_material = _dust_process
-	_dust.draw_pass_1 = mote
-	_dust.position = Vector3(0.0, 3.2, 0.0)
-	_dust.visibility_aabb = AABB(Vector3(-30.0, -6.0, -30.0), Vector3(60.0, 12.0, 60.0))
-	add_child(_dust)
 
 
 func _process(delta: float) -> void:
@@ -273,7 +200,6 @@ func _update_theme_energy() -> void:
 	elif effects.has("magnet"):
 		energy = 0.4
 	snake_view.set_energy(energy)
-	board_view.set_energy(energy)
 
 
 # ---------------------------------------------------------------- 流程
@@ -365,8 +291,6 @@ func _setup_board() -> void:
 	snake_view.update_snake(cells, cells, 1.0, direction, false, false)
 	food_view.configure(food_kind, colors)
 	rig.configure(cols, rows)
-	if _dust_process != null:
-		_dust_process.emission_box_extents = Vector3(cols * 0.75 + 2.0, 3.5, rows * 0.75 + 2.0)
 
 
 func _spawn_food() -> void:
@@ -448,7 +372,6 @@ func _tick() -> void:
 	_burst(world, _food_color(), 24, 5.0)
 	rig.add_punch(0.9)
 	postfx.pulse(0.6)
-	board_view.set_energy(1.0)
 
 	if food_kind == "":
 		Sfx.play("eat")
@@ -657,19 +580,6 @@ func _toggle_mute() -> void:
 
 func _apply_theme() -> void:
 	colors = Palette.get_theme(theme_id)
-
-	if _sky_material != null:
-		_sky_material.sky_top_color = colors["bg_top"].lightened(0.03)
-		_sky_material.sky_horizon_color = colors["bg_top"].lightened(0.3)
-		_sky_material.ground_bottom_color = colors["bg_bottom"]
-		_sky_material.ground_horizon_color = colors["bg_bottom"].lightened(0.15)
-		_sky_material.sky_energy_multiplier = 1.0
-		_sky_material.ground_energy_multiplier = 0.6
-
-	_environment.fog_light_color = colors["bg_top"].lightened(0.12)
-
-	if _dust_material != null:
-		_dust_material.albedo_color = Color(colors["accent"], 0.28)
 
 	hud.apply_theme(colors)
 	postfx.configure(colors, not _is_forward_plus())

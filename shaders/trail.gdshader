@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, cull_disabled, depth_draw_never;
 
 // 蛇在地面上留下的能量拖尾：顶点色负责渐隐，整体颜色由主题注入。
 

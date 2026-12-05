@@ -73,7 +73,6 @@ func _ready() -> void:
 	_ground_ring_material = StandardMaterial3D.new()
 	_ground_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ground_ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ground_ring_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_ground_ring_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var ground_torus := TorusMesh.new()
 	ground_torus.inner_radius = 0.52
