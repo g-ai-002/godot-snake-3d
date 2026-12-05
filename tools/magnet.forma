@@ -1,4 +1,0 @@
-_leg_l = cyl(0.13, 0.55) | move(-0.26, 0, 0.275)
-_leg_r = cyl(0.13, 0.55) | move(0.26, 0, 0.275)
-_bar = box(0.65, 0.26, 0.28, z0=0)
-magnet = _bar | add(_leg_l) | add(_leg_r) | color(1, 0.55, 0.8)
