@@ -14,7 +14,7 @@ const HEAD_MODEL_LIFT := 0.07
 
 var cols := 20
 var rows := 20
-var colors: Dictionary = Palette.get_theme("neon")
+var colors: Dictionary = Palette.colors()
 
 var _segments: MultiMeshInstance3D
 var _joints: MultiMeshInstance3D

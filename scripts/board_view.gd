@@ -7,11 +7,11 @@ extends Node3D
 const CELL := 1.0
 const WALL_HEIGHT := 0.9
 const GROUND_SIZE := 260.0
-const BOARD_COLOR := Color(0.97, 0.97, 0.95)
-const LINE_COLOR := Color(0.8, 0.8, 0.78)
-const WALL_COLOR := Color(0.88, 0.88, 0.85)
-const SLAB_COLOR := Color(0.85, 0.85, 0.82)
-const GROUND_COLOR := Color(0.93, 0.93, 0.91)
+const BOARD_COLOR := Color("#FDFBF0")
+const LINE_COLOR := Color("#CFC5A5")
+const WALL_COLOR := Color("#D9D2B4")
+const SLAB_COLOR := Color("#CFC5A5")
+const GROUND_COLOR := Color("#FBF7EA")
 const TILE_LIGHT_PATH := "res://assets/models/tile_light.glb"
 const TILE_DARK_PATH := "res://assets/models/tile_dark.glb"
 
@@ -19,7 +19,7 @@ var cols := 20
 var rows := 20
 var walls := {}
 var portals := {}
-var colors: Dictionary = Palette.get_theme("neon")
+var colors: Dictionary = Palette.colors()
 var time := 0.0
 
 var _floor: MeshInstance3D
@@ -167,7 +167,7 @@ func _rebuild_rim() -> void:
 		child.queue_free()
 
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.8, 0.8, 0.77)
+	material.albedo_color = Color("#B98C52")
 	material.roughness = 0.7
 	material.metallic = 0.0
 
@@ -195,12 +195,12 @@ func _rebuild_pillars() -> void:
 		child.queue_free()
 
 	var column_material := StandardMaterial3D.new()
-	column_material.albedo_color = Color(0.9, 0.9, 0.87)
+	column_material.albedo_color = Color("#E3D2A9")
 	column_material.roughness = 0.7
 	column_material.metallic = 0.0
 
 	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = Color(0.7, 0.7, 0.67)
+	ring_material.albedo_color = Color("#B39D72")
 	ring_material.roughness = 0.6
 	ring_material.metallic = 0.0
 

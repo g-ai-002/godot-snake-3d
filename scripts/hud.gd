@@ -20,7 +20,7 @@ const EFFECT_LABELS := {
 	"double": "双倍",
 }
 
-var colors: Dictionary = Palette.get_theme("neon")
+var colors: Dictionary = Palette.colors()
 
 var _top_panel: PanelContainer
 var _score_label: Label
@@ -173,7 +173,6 @@ func _build_menu() -> void:
 		["size", "棋盘大小"],
 		["speed", "移动速度"],
 		["level", "关卡"],
-		["theme", "主题"],
 	]
 	for entry in entries:
 		var key: String = entry[0]
@@ -527,7 +526,7 @@ func _effect_color(key: String) -> Color:
 		"speed_up":
 			return colors["warning"]
 		"slow_down":
-			return Color("#6ec6ff")
+			return colors["accent_alt"]
 		"shield":
 			return colors["special"]
 		"magnet":

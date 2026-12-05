@@ -4,8 +4,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 // 白底棋盘：浅灰细格线，无发光、无扫光、无法线扰动。
 // 只负责给出走位参照，材质效果交给棋盘上的资产。
 
-uniform vec4 base_color : source_color = vec4(0.97, 0.97, 0.95, 1.0);
-uniform vec4 line_color : source_color = vec4(0.8, 0.8, 0.78, 1.0);
+uniform vec4 base_color : source_color = vec4(0.99, 0.98, 0.94, 1.0);
+uniform vec4 line_color : source_color = vec4(0.81, 0.77, 0.65, 1.0);
 uniform vec2 board_size = vec2(20.0, 20.0);
 
 varying vec3 world_pos;

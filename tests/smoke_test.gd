@@ -109,7 +109,6 @@ func _test_game_flow() -> void:
 	var saved_size := SaveData.board_size
 	var saved_speed := SaveData.speed_ms
 	var saved_level := SaveData.level
-	var saved_theme := SaveData.theme_id
 	var saved_muted := SaveData.muted
 	var scene: PackedScene = load("res://scenes/main.tscn")
 	game = scene.instantiate()
@@ -224,9 +223,6 @@ func _test_game_flow() -> void:
 	_check(game.cols != before_cols, "切换棋盘尺寸重建布局")
 	game._cycle_option("level")
 	_check(game.walls.size() > 0 or game.level_index == BoardLogic.Level.OPEN, "切换关卡生效")
-	var before_theme: String = game.theme_id
-	game._cycle_option("theme")
-	_check(game.theme_id != before_theme, "切换主题生效")
 
 	game.start_game()
 	_check(game.score == 0 and game.cells.size() == 3, "重开后分数与长度重置")
@@ -235,7 +231,6 @@ func _test_game_flow() -> void:
 	SaveData.board_size = saved_size
 	SaveData.speed_ms = saved_speed
 	SaveData.level = saved_level
-	SaveData.theme_id = saved_theme
 	SaveData.muted = saved_muted
 	SaveData.save_data()
 	flow_done = true
