@@ -28,8 +28,14 @@ func queue_direction(d: Vector2i) -> void:
 	pending.append(d)
 
 
+## 本步实际生效的方向：有缓冲转向则用缓冲队首，否则用当前方向。
+## 判定（撞墙/吃食物）必须与 advance 的实际移动一致。
+func effective_dir() -> Vector2i:
+	return pending[0] if not pending.is_empty() else dir
+
+
 func next_head() -> Vector2i:
-	return cells[0] + dir
+	return cells[0] + effective_dir()
 
 
 ## 推进一步：先消费一个缓冲转向，再前进；grow 时保留尾节。

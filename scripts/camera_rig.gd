@@ -1,24 +1,19 @@
 class_name CameraRig
 extends Node3D
 
-## 环绕轨道相机：鼠标左键拖拽 / Q E 旋转，滚轮缩放；
-## 焦点平滑跟随蛇头，菜单里自动慢速环绕，死亡时短暂震屏。
+## 固定机位相机：锁定在蛇头出发方向（+X）的正后方，屏幕上方即前进方向，
+## 只保留约 18° 的侧倾维持立体感，以及滚轮缩放与死亡震屏；
+## 焦点由游戏层喂入（对局跟随蛇头，菜单看岛心）。
 
-const PITCH_MIN := deg_to_rad(18.0)
-const PITCH_MAX := deg_to_rad(72.0)
+const YAW := -PI * 0.5 - deg_to_rad(18.0)
+const PITCH := deg_to_rad(40.0)
 const DIST_MIN := 7.0
 const DIST_MAX := 20.0
-const YAW_SPEED := 1.8
 
-var yaw := -PI * 0.25
-var pitch := deg_to_rad(40.0)
 var distance := 15.0
-var auto_spin := false
 var focus := Vector3.ZERO
 
 var _camera: Camera3D
-var _dragging := false
-var _drag_button := MOUSE_BUTTON_NONE
 var _shake := 0.0
 var _noise := FastNoiseLite.new()
 var _shake_time := 0.0
@@ -37,32 +32,17 @@ func shake(strength := 0.5) -> void:
 	_shake_time = 0.0
 
 
-## 相机前向投影到地面网格（用于把 WASD 映射成相机相对转向）。
+## 机位前向投影到地面网格（WASD 映射成世界网格方向）。
 func flat_forward() -> Vector2:
-	return Vector2(-sin(yaw), -cos(yaw))
+	return Vector2(-sin(YAW), -cos(YAW))
 
 
 func _process(delta: float) -> void:
-	if auto_spin:
-		yaw += delta * 0.22
-	if Input.is_physical_key_pressed(KEY_Q):
-		yaw -= delta * YAW_SPEED
-	if Input.is_physical_key_pressed(KEY_E):
-		yaw += delta * YAW_SPEED
-	_update_camera(delta)
-
-
-## 每帧由游戏层喂入焦点（通常为蛇头），平滑趋近。
-func follow(point: Vector3, delta: float) -> void:
-	focus = focus.lerp(point, 1.0 - exp(-7.0 * delta))
-
-
-func _update_camera(delta: float) -> void:
 	position = focus
 	var offset := Vector3(
-		sin(yaw) * cos(pitch),
-		sin(pitch),
-		cos(yaw) * cos(pitch)
+		sin(YAW) * cos(PITCH),
+		sin(PITCH),
+		cos(YAW) * cos(PITCH)
 	) * distance
 	_camera.position = offset
 	_camera.look_at(Vector3.ZERO, Vector3.UP)
@@ -77,17 +57,15 @@ func _update_camera(delta: float) -> void:
 		) * _shake * 0.35
 
 
+## 每帧由游戏层喂入焦点（通常为蛇头），平滑趋近。
+func follow(point: Vector3, delta: float) -> void:
+	focus = focus.lerp(point, 1.0 - exp(-7.0 * delta))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
-		if button.button_index == MOUSE_BUTTON_LEFT:
-			_dragging = button.pressed
-			_drag_button = button.button_index
-		elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = clampf(distance - 1.1, DIST_MIN, DIST_MAX)
 		elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			distance = clampf(distance + 1.1, DIST_MIN, DIST_MAX)
-	elif event is InputEventMouseMotion and _dragging:
-		var motion := event as InputEventMouseMotion
-		yaw -= motion.relative.x * 0.006
-		pitch = clampf(pitch + motion.relative.y * 0.005, PITCH_MIN, PITCH_MAX)

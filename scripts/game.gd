@@ -128,7 +128,6 @@ static func cell_to_world(cell: Vector2i) -> Vector3:
 func enter_menu() -> void:
 	state = State.MENU
 	_new_run()
-	camera_rig.auto_spin = true
 	camera_rig.follow(Vector3.ZERO, 1.0)
 	hud.show_menu(SaveData.best)
 
@@ -136,7 +135,6 @@ func enter_menu() -> void:
 func start_game() -> void:
 	state = State.COUNTDOWN
 	_new_run()
-	camera_rig.auto_spin = false
 	countdown_left = COUNTDOWN_TOTAL
 	hud.show_countdown(3)
 	hud.update_game(score, snake.cells.size(), _speed_level(), 0.0, false)
@@ -377,33 +375,65 @@ func _move_food_to_cell() -> void:
 	food_view.position = Game.cell_to_world(_active_food_cell())
 
 
-## 自动驾驶：在可行方向里优先空旷、且靠近当前食物的走法。
+## 自动驾驶：先看候选格能否 BFS 到达食物（蛇身视为障碍、尾节会让开），
+## 可达性优先，距离次之，空旷度只作平手打破项——否则蛇会盘踞中腹、
+## 永远不去最外圈追边缘食物。
 func _demo_think() -> void:
 	if snake == null:
 		return
 	var target := _active_food_cell()
 	var best_dir := snake.dir
 	var best_score := -1e9
-	var options := [snake.dir, _turn_left(snake.dir), _turn_right(snake.dir)]
-	for option: Vector2i in options:
+	var tail := snake.cells[snake.cells.size() - 1]
+	var body := {}
+	for i in snake.cells.size() - 1:
+		body[snake.cells[i]] = true
+	for option: Vector2i in [snake.dir, _turn_left(snake.dir), _turn_right(snake.dir)]:
 		var next := snake.cells[0] + option
-		var tail := snake.cells[snake.cells.size() - 1]
-		var eats := next == food_cell or (star_left > 0.0 and next == star_cell)
 		if board.blocked(next):
 			continue
-		if snake.cells.has(next) and not (next == tail and not eats):
+		if body.has(next) and next != tail:
 			continue
+		var eats := next == food_cell or (star_left > 0.0 and next == star_cell)
+		var reachable := _bfs_reachable(next, target, body, tail)
 		var freedom := 0
 		for around: Vector2i in [option, _turn_left(option), _turn_right(option)]:
 			var neighbor := next + around
-			if not board.blocked(neighbor) and not snake.cells.has(neighbor):
+			if not board.blocked(neighbor) and not (body.has(neighbor) and neighbor != tail):
 				freedom += 1
 		var distance := float(absi(next.x - target.x) + absi(next.y - target.y))
-		var value := freedom * 2.2 - distance + rng.randf_range(0.0, 0.4)
+		var value := -distance + freedom * 0.35 + rng.randf_range(0.0, 0.4)
+		if eats:
+			value += 200.0
+		elif reachable:
+			value += 60.0
+		else:
+			value -= 60.0
 		if value > best_score:
 			best_score = value
 			best_dir = option
 	snake.queue_direction(best_dir)
+
+
+## 从 from 出发、把蛇身（除尾节）与岩石当障碍，能否走到 target。
+func _bfs_reachable(from: Vector2i, target: Vector2i, body: Dictionary, tail: Vector2i) -> bool:
+	if from == target:
+		return true
+	var seen := { from: true }
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nxt := cell + d
+			if nxt == target:
+				return true
+			if seen.has(nxt) or board.blocked(nxt):
+				continue
+			if body.has(nxt) and nxt != tail:
+				continue
+			seen[nxt] = true
+			queue.append(nxt)
+	return false
 
 
 static func _turn_left(d: Vector2i) -> Vector2i:
