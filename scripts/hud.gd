@@ -200,7 +200,7 @@ func _build_menu() -> void:
 	_dim_labels.append(_best_menu)
 	box.add_child(_best_menu)
 
-	_menu_hint = _make_label("方向键 / WASD 转向 · 右键拖动旋转视角 · 空格暂停", 12)
+	_menu_hint = _make_label("方向键 / WASD 转向 · 滚轮缩放 · 空格暂停", 12)
 	_menu_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dim_labels.append(_menu_hint)
 	box.add_child(_menu_hint)
@@ -412,7 +412,7 @@ func enter_game() -> void:
 	_pause_button.visible = true
 	_pause_button.text = "暂停"
 	_hint.visible = true
-	_hint.text = "方向键 / WASD 转向 · 右键拖动转视角 · 滚轮缩放 · 空格暂停"
+	_hint.text = "方向键 / WASD 转向 · 滚轮缩放 · 空格暂停"
 
 
 func show_pause() -> void:

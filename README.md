@@ -6,15 +6,15 @@
 ## 特性
 
 - 六种关卡：空旷、边墙、立柱阵、十字回廊、回字迷宫、传送门
-- 五种道具：加速、减速、护盾、磁铁、双倍分，HUD 显示剩余时间
+- 五种道具：加速、减速、护盾、磁铁、双倍分，HUD 显示剩余时间，道具为 forma-3d 建模
 - 三套配色：霓虹、糖果、经典，天空、雾、棋盘、灯光与后处理会整体换色
-- 圆柱拼接的平滑蛇身 + 球形关节，清漆高光、菲涅耳边光与流动能量环
-- forma-3d 建模的蛇头与苹果直接进入游戏：蛇头随主题换色，苹果内核跟随食物换色，
+- 圆柱拼接的平滑蛇身 + 球形关节，主题色自发光直给，画面干净不抢走位注意力
+- forma-3d 资产全面进入游戏：蛇头、苹果、五种道具、棋盘装饰瓦片，
   缺资产时自动退回程序化几何体
 - 湿滑金属棋盘：发光缝隙、扫光、微表面法线扰动，开启 SSR 时反射蛇身
-- 程序化星空天幕、四角光柱与体积雾光锥、ACES 色调映射与七级泛光
+- 棋盘外圈铺 forma 棋盘格装饰瓦片环，突出游戏区域
 - 屏幕后处理：色差、暗角、电影调色、胶片颗粒，死亡时降饱和 + 闪红
-- 自由视角：右键拖动环绕、滚轮缩放、Q/E 转动，进食推镜与死亡抖动
+- 固定 3D 视角：机位锁定面向玩家，只保留滚轮缩放、进食推镜与死亡抖动
 - 主菜单顶部有 forma-3d 建模的 3D 蛇形展示窗，资产在 CI 构建时自动生成
 - 开局倒计时、暂停、结算、新纪录、最高分持久化，键盘与触屏滑动操作
 
@@ -34,25 +34,25 @@
 | 能力                | 位置                        | 说明                                                         |
 | ------------------- | --------------------------- | ------------------------------------------------------------ |
 | MultiMeshInstance3D | `scripts/snake_view.gd`     | 圆柱蛇段与关节各一个 MultiMesh，预分配 1200 实例，按帧更新   |
-| 实例颜色 + 清漆     | `shaders/emissive.gdshader` | 顶点色渐变、菲涅耳边光、流动能量环、`CLEARCOAT` 高光         |
-| 程序化天空          | `shaders/sky.gdshader`      | 球面星云 + 分形噪声 + 网格哈希星点，随时间缓慢漂移并闪烁     |
+| 实例颜色自发光      | `shaders/emissive.gdshader` | 顶点色渐变 + 主题色自发光，风格统一、直给不花哨              |
+| 程序化天空          | `scripts/game.gd`           | ProceduralSkyMaterial 随主题整体换色                         |
 | PBR 地面            | `shaders/board.gdshader`    | 发光缝隙、扫光、噪声法线扰动，SSR 反射蛇身与灯光             |
 | 墙体着色器          | `shaders/wall.gdshader`     | 顶部棱边发光、菲涅耳轮廓、上行扫描线                         |
-| WorldEnvironment    | `scripts/game.gd`           | ACES、7 级 Glow、SSAO、SSR、体积雾、深度雾与颜色分级         |
+| WorldEnvironment    | `scripts/game.gd`           | SSAO、SSR、深度雾与颜色分级                                  |
 | DirectionalLight3D  | `scripts/game.gd`           | 暖色主光（4 级级联阴影）+ 冷色轮廓光                         |
-| SpotLight3D         | `scripts/board_view.gd`     | 四角光柱投射体积光锥；蛇头另有一盏随行聚光灯                 |
-| 屏幕后处理          | `shaders/postfx.gdshader`   | 色差、暗角、电影调色、颗粒；Compatibility 下补偿缺失的 Glow  |
-| CameraAttributes    | `scripts/camera_rig.gd`     | 景深、呼吸位移、进食推镜、死亡抖动                           |
+| SpotLight3D         | `scripts/snake_view.gd`     | 蛇头随行聚光灯，照亮前进方向                                 |
+| 屏幕后处理          | `shaders/postfx.gdshader`   | 色差、暗角、电影调色、颗粒；Compatibility 下补偿暗角         |
+| CameraAttributes    | `scripts/camera_rig.gd`     | 固定机位、景深、进食推镜、死亡抖动                           |
 | GPUParticles3D      | `scripts/game.gd`           | 吃食物/死亡爆散、环境浮尘、食物环绕粒子与冲天光柱            |
 | ImmediateMesh       | `scripts/snake_view.gd`     | 每帧重建的地面能量拖尾，顶点色渐隐、传送时自动断开           |
 | Label3D             | `scripts/game.gd`           | 世界空间飘分文字，始终朝向相机且不受深度遮挡                 |
+| glTF 资产           | `tools/*.forma`             | forma-3d 建模，CI 生成 GLB，蛇头/苹果/道具/瓦片全部接入      |
 
 ## 操作
 
 | 操作       | 按键 / 手势                         |
 | ---------- | ----------------------------------- |
 | 转向       | 方向键 / WASD，或按住鼠标左键滑动   |
-| 旋转视角   | 按住鼠标右键拖动，或 Q / E          |
 | 缩放视角   | 鼠标滚轮                            |
 | 暂停、继续 | 空格 / Esc，或点击右上角「暂停」    |
 | 重开       | R（游戏中）或回车（菜单、结算界面） |
@@ -68,9 +68,9 @@
 godot --path .
 ```
 
-桌面端使用 `forward_plus`，启用 Glow、SSAO、SSR、体积雾、景深与聚光灯阴影；
+桌面端使用 `forward_plus`，启用 SSAO、SSR、深度雾、景深与聚光灯阴影；
 Web 端按 `project.godot` 的 `renderer/rendering_method.web="gl_compatibility"`
-自动关闭这些特性，并由后处理着色器补偿泛光与暗角。
+自动关闭这些特性，并由后处理着色器补偿暗角。
 
 ## 测试
 
@@ -82,7 +82,7 @@ godot --headless --path . res://tests/smoke_test.tscn
 ```
 
 首次运行（或删除 `.godot` 后）需先执行 `--import` 生成全局类缓存，CI 已包含这一步。
-测试场景为 `tests/smoke_test.tscn`，共 70 项断言（含 forma 资产加载 2 项），退出码非 0 表示失败。
+测试场景为 `tests/smoke_test.tscn`，共 77 项断言（含 forma 资产加载 9 项），退出码非 0 表示失败。
 
 ## 导出
 
@@ -120,18 +120,25 @@ npm install -g forma-3d@0.4.5
 forma-3d eval --scene --out assets/models/snake.glb tools/snake.forma
 forma-3d eval --scene --out assets/models/snake_head.glb tools/snake_head.forma
 forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
+forma-3d eval --scene --out assets/models/speed_up.glb tools/speed_up.forma
+forma-3d eval --scene --out assets/models/slow_down.glb tools/slow_down.forma
+forma-3d eval --scene --out assets/models/shield.glb tools/shield.forma
+forma-3d eval --scene --out assets/models/magnet.glb tools/magnet.forma
+forma-3d eval --scene --out assets/models/double.glb tools/double.forma
+forma-3d eval --scene --out assets/models/tile_light.glb tools/tile_light.forma
+forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
 ```
 
-三个资产的用途：
+| 资产                               | 几何源码                 | 用处                                                   |
+| ---------------------------------- | ------------------------ | ------------------------------------------------------ |
+| `snake.glb`                        | `tools/snake.forma`      | 主菜单展示窗整条蛇（`scripts/showcase_view.gd`）       |
+| `snake_head.glb`                   | `tools/snake_head.forma` | 游戏蛇头（`scripts/snake_view.gd`），随主题换色        |
+| `apple.glb`                        | `tools/apple.forma`      | 普通食物内核（`scripts/food_view.gd`），跟随食物主题色 |
+| `speed_up.glb` 等五种道具          | `tools/<道具名>.forma`   | 道具模型（`scripts/food_view.gd`），跟随道具颜色发光   |
+| `tile_light.glb` / `tile_dark.glb` | `tools/tile_*.forma`     | 棋盘外圈装饰瓦片环（`scripts/board_view.gd`）          |
 
-| 资产             | 几何源码                 | 用处                                                   |
-| ---------------- | ------------------------ | ------------------------------------------------------ |
-| `snake.glb`      | `tools/snake.forma`      | 主菜单展示窗整条蛇（`scripts/showcase_view.gd`）       |
-| `snake_head.glb` | `tools/snake_head.forma` | 游戏蛇头（`scripts/snake_view.gd`），随主题换色        |
-| `apple.glb`      | `tools/apple.forma`      | 普通食物内核（`scripts/food_view.gd`），跟随食物主题色 |
-
-本地想预览/调试时执行同样命令即可；资产缺失时展示窗自动隐藏、蛇头与食物退回
-程序化几何体，不影响游戏运行。
+本地想预览/调试时执行同样命令即可；资产缺失时展示窗自动隐藏、蛇头/食物/道具
+退回程序化几何体、装饰瓦片环跳过，不影响游戏运行。
 
 推送 `v*` tag 或手动触发工作流后，CI 会把 Web 产物发布到 `gh-pages` 分支
 （首次使用需在仓库 Settings → Pages 中选择该分支）：tag 构建进入
@@ -143,13 +150,13 @@ forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
 
 ```text
 .
-├── scenes/main.tscn      # 主场景：棋盘、食物、蛇、轨道相机、后处理、HUD
+├── scenes/main.tscn      # 主场景：棋盘、食物、蛇、固定相机、后处理、HUD
 ├── scripts/
 │   ├── board_logic.gd    # 纯逻辑：关卡布局、出生点、随机空格
-│   ├── board_view.gd     # 地面、底座、墙体、传送门与四角光柱
-│   ├── snake_view.gd     # MultiMesh 蛇身 + 蛇头细节 + 护盾 + 拖尾 + 随行灯光
-│   ├── food_view.gd      # 食物网格、光环、光柱、点光源与环绕粒子
-│   ├── camera_rig.gd     # 3D 轨道相机、景深、推镜与抖动
+│   ├── board_view.gd     # 地面、底座、墙体、装饰瓦片环与传送门
+│   ├── snake_view.gd     # MultiMesh 蛇身 + forma 蛇头 + 护盾 + 拖尾 + 随行灯光
+│   ├── food_view.gd      # forma 食物/道具内核、光环、光柱、点光源与环绕粒子
+│   ├── camera_rig.gd     # 固定机位相机、景深、推镜与抖动
 │   ├── postfx.gd         # 屏幕后处理层（色差/暗角/调色/颗粒）
 │   ├── hud.gd            # HUD、菜单、暂停、结算
 │   ├── showcase_view.gd  # 主菜单 3D 展示窗（加载 forma-3d 生成的 snake.glb）
@@ -162,18 +169,19 @@ forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
 │   ├── board.gdshader    # 湿滑金属地面
 │   ├── ground.gdshader   # 棋盘外的大地面
 │   ├── wall.gdshader     # 墙体棱边发光
-│   ├── emissive.gdshader # 蛇身/蛇头自发光与边光
-│   ├── food.gdshader     # 食物内核
+│   ├── emissive.gdshader # 蛇身/蛇头主题色自发光
+│   ├── food.gdshader     # 食物/道具内核
 │   ├── beam.gdshader     # 食物光柱
 │   ├── shield.gdshader   # 护盾能量球壳
 │   ├── trail.gdshader    # 地面拖尾
-│   ├── sky.gdshader      # 程序化星空
 │   └── postfx.gdshader   # 屏幕后处理
 ├── tools/
 │   ├── subset_web_font.py     # 生成 Web 中文字体子集（CI 使用）
-│   ├── snake.forma            # forma-3d 建模源码（CI 编译成 snake.glb，菜单展示）
-│   ├── snake_head.forma       # forma-3d 建模源码（CI 编译成 snake_head.glb，游戏蛇头）
-│   └── apple.forma            # forma-3d 建模源码（CI 编译成 apple.glb，食物内核）
+│   ├── snake.forma            # forma-3d 建模源码（菜单展示整条蛇）
+│   ├── snake_head.forma       # forma-3d 建模源码（游戏蛇头）
+│   ├── apple.forma            # forma-3d 建模源码（食物内核）
+│   ├── speed_up.forma 等      # forma-3d 建模源码（五种道具模型）
+│   └── tile_light/dark.forma  # forma-3d 建模源码（棋盘装饰瓦片）
 ├── .github/
 │   ├── pages/index.template.html  # gh-pages 站点索引页模板
 │   └── workflows/build.yml        # 冒烟测试 + Windows/Web 构建 + Release
@@ -197,9 +205,9 @@ forma-3d eval --scene --out assets/models/apple.glb tools/apple.forma
 
 - 棋盘尺寸换成了世界单位：一格 1.0，蛇身中心高度 0.46
 - 蛇身由圆柱段 + 球关节拼接，传送时跳过跨屏段，并在地面留下能量拖尾
-- 食物、传送门、墙体都是真实几何体，自带光源、光柱与阴影
-- 镜头是 3D 轨道相机，带景深、呼吸位移与进食推镜，死亡抖动通过 `h_offset/v_offset` 实现
-- 桌面端开启 SSAO/SSR/体积雾/景深，Web 端由后处理补偿泛光与暗角
+- 食物、传送门、墙体都是真实几何体，自带光源与阴影
+- 镜头是固定 3D 机位，带景深与进食推镜，死亡抖动通过 `h_offset/v_offset` 实现
+- 桌面端开启 SSAO/SSR/景深，Web 端由后处理补偿暗角
 
 ## 字体
 
@@ -226,6 +234,11 @@ Web 端拿不到系统字体，所以 `scripts/ui_font.gd` 会优先加载
 - forma-3d 资产进入游戏：蛇头换成 `snake_head.glb`（头部随主题换色、保留吐信与
   随行灯光），食物内核换成 `apple.glb`（跟随食物主题色），缺资产时自动退回
   程序化几何体；冒烟测试补充资产加载断言
+- 画面做减法：移除清漆高光、菲涅耳边光、流动能量环、程序化星空天幕、四角光柱、
+  体积雾光锥、ACES 色调映射与七级泛光，视觉聚焦棋盘与走位
+- 五种道具换成 forma-3d 建模（齿轮、光环、穹盾、马蹄磁铁、2X 字块），跟随道具
+  颜色发光；棋盘外圈新增 forma 棋盘格装饰瓦片环
+- 3D 视角固定为面向玩家的机位，移除右键环绕与 Q/E 转动，保留滚轮缩放
 
 ### v0.2.0
 
