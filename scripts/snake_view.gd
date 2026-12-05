@@ -2,7 +2,7 @@ class_name SnakeView
 extends Node3D
 
 ## 3D 蛇：MultiMesh 圆柱蛇身（逐实例渐变）+ 球形关节 + forma-3d 蛇头 + 地面能量拖尾。
-## 自发光收敛为点缀，主体交给灯光与顶点色，纹理清晰可读。
+## 自发光收敛为点缀，主体交给环境光与顶点色，纹理清晰可读。
 
 const MAX_INSTANCES := 1200
 const BODY_Y := 0.46
@@ -30,8 +30,6 @@ var _tongue_material: StandardMaterial3D
 var _tongue: MeshInstance3D
 var _shield: MeshInstance3D
 var _shield_material: ShaderMaterial
-var _head_light: OmniLight3D
-var _head_spot: SpotLight3D
 var _trail: MeshInstance3D
 var _trail_mesh: ImmediateMesh
 var _trail_material: ShaderMaterial
@@ -148,25 +146,6 @@ func _build_head(body_shader: Shader) -> void:
 	_tongue.visible = false
 	_head.add_child(_tongue)
 
-	_head_light = OmniLight3D.new()
-	_head_light.light_energy = 1.1
-	_head_light.omni_range = 6.0
-	_head_light.position = Vector3(0.0, 0.28, 0.1)
-	_head.add_child(_head_light)
-
-	# 头部聚光灯：照亮蛇头前方一小片地面
-	_head_spot = SpotLight3D.new()
-	_head_spot.light_energy = 4.5
-	_head_spot.spot_range = 9.0
-	_head_spot.spot_angle = 44.0
-	_head_spot.spot_angle_attenuation = 1.4
-	_head_spot.position = Vector3(0.0, 0.22, 0.15)
-	_head_spot.rotation_degrees = Vector3(-58.0, 180.0, 0.0)
-	_head_spot.shadow_enabled = (
-		RenderingServer.get_current_rendering_method() == "forward_plus"
-	)
-	_head.add_child(_head_spot)
-
 
 func _build_head_model() -> bool:
 	if not ResourceLoader.exists(HEAD_MODEL_PATH):
@@ -265,8 +244,6 @@ func apply_colors(new_colors: Dictionary) -> void:
 	_tongue_material.emission = colors["danger"]
 	_shield_material.set_shader_parameter("shield_color", colors["accent"])
 	_trail_material.set_shader_parameter("trail_color", colors["glow"])
-	_head_light.light_color = colors["body"]
-	_head_spot.light_color = colors["glow"]
 	if _dead:
 		_set_dead_look()
 
@@ -412,8 +389,6 @@ func _process(delta: float) -> void:
 	if _shield.visible:
 		var pulse := 1.0 + sin(_time * 4.0) * 0.04
 		_shield.scale = Vector3(pulse, pulse, pulse)
-	_head_light.light_energy = 1.0 + sin(_time * 3.0) * 0.2 + _energy * 0.4
-	_head_spot.light_energy = 4.0 + sin(_time * 2.4) * 0.5 + _energy * 1.5
 
 	var flick := sin(_time * 4.6)
 	_tongue.visible = not _dead and flick > 0.45

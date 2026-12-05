@@ -398,12 +398,6 @@ func _rebuild_portals() -> void:
 		disc.material_override = _portal_disc_material
 		root.add_child(disc)
 
-		var light := OmniLight3D.new()
-		light.light_color = colors["special"]
-		light.light_energy = 2.2
-		light.omni_range = 4.0
-		root.add_child(light)
-
 
 func _process(delta: float) -> void:
 	if portals.is_empty():
@@ -415,10 +409,6 @@ func _process(delta: float) -> void:
 		var phase: float = root.get_meta("phase", 0.0)
 		root.rotation.y += delta * 0.8
 		root.scale = Vector3.ONE * (1.0 + sin(time * 2.0 + phase) * 0.07)
-		if root.get_child_count() > 2:
-			var light := root.get_child(2) as OmniLight3D
-			if light != null:
-				light.light_energy = 2.0 + sin(time * 3.0 + phase) * 0.6
 
 
 func cell_world(cell: Vector2i) -> Vector3:

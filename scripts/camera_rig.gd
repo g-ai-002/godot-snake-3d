@@ -2,6 +2,7 @@ class_name CameraRig
 extends Node3D
 
 ## 固定 3D 镜头：机位锁定面向玩家，只有滚轮缩放与进食推镜、死亡抖动。
+## 不加任何相机滤镜（景深等），保持画面通透。
 
 var base_distance := 30.0
 var distance := 30.0
@@ -12,7 +13,6 @@ var shake := 0.0
 var _base_fov := 44.0
 var _punch := 0.0
 var _time := 0.0
-var _attributes := CameraAttributesPractical.new()
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -21,25 +21,13 @@ func _ready() -> void:
 	camera.fov = _base_fov
 	camera.near = 0.1
 	camera.far = 320.0
-	_configure_attributes()
 	_place()
-
-
-func _configure_attributes() -> void:
-	_attributes.dof_blur_far_enabled = true
-	_attributes.dof_blur_far_distance = base_distance + 10.0
-	_attributes.dof_blur_far_transition = base_distance * 0.9
-	_attributes.dof_blur_amount = 0.05
-	_attributes.dof_blur_near_enabled = false
-	camera.attributes = _attributes
 
 
 func configure(new_cols: int, new_rows: int) -> void:
 	base_distance = maxf(float(new_cols), float(new_rows)) * 1.6 + 10.0
 	distance = base_distance
 	target_distance = base_distance
-	_attributes.dof_blur_far_distance = base_distance + 10.0
-	_attributes.dof_blur_far_transition = base_distance * 0.9
 	_place()
 
 

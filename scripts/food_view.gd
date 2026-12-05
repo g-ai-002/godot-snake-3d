@@ -2,7 +2,7 @@ class_name FoodView
 extends Node3D
 
 ## 3D 食物/道具：forma-3d 模型内核（苹果 + 五种道具，缺资产时退回程序化几何）
-## + 悬浮光环 + 地面光环 + 冲天光柱 + 点光源 + 环绕粒子。光柱让玩家在任意镜头
+## + 悬浮光环 + 地面光环 + 冲天光柱 + 环绕粒子。光柱让玩家在任意镜头
 ## 角度都能一眼定位食物。
 
 const KIND_COLORS := {
@@ -36,7 +36,6 @@ var _ground_ring: MeshInstance3D
 var _ground_ring_material: StandardMaterial3D
 var _beam: MeshInstance3D
 var _beam_material: ShaderMaterial
-var _light: OmniLight3D
 var _particles: GPUParticles3D
 var _particle_material: StandardMaterial3D
 var _time := 0.0
@@ -102,12 +101,6 @@ func _ready() -> void:
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_beam)
 
-	_light = OmniLight3D.new()
-	_light.omni_range = 5.0
-	_light.light_energy = 1.4
-	_light.shadow_enabled = false
-	_pivot.add_child(_light)
-
 	_particles = GPUParticles3D.new()
 	_particles.amount = 26
 	_particles.lifetime = 1.4
@@ -157,7 +150,6 @@ func configure(new_kind: String, new_colors: Dictionary) -> void:
 	_ground_ring_material.albedo_color = Color(color, 0.55)
 	_beam_material.set_shader_parameter("beam_color", color)
 	_beam_material.set_shader_parameter("strength", 0.55 if kind == "" else 0.75)
-	_light.light_color = color
 	_particle_material.albedo_color = color
 	_particle_material.emission = color
 	_particles.emitting = true
@@ -178,7 +170,6 @@ func _process(delta: float) -> void:
 	_ground_ring.scale = Vector3(pulse, 1.0, pulse)
 	_beam.rotation.y += delta * 0.35
 	_beam_material.set_shader_parameter("strength", (0.5 if kind == "" else 0.7) + sin(_time * 3.0) * 0.12)
-	_light.light_energy = 1.3 + sin(_time * 3.5) * 0.35
 
 
 static var _shape_cache: Dictionary = {}

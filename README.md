@@ -9,9 +9,10 @@
 - 五种道具：加速、减速、护盾、磁铁、双倍分，HUD 显示剩余时间，道具为 forma-3d 建模
 - 三套配色：霓虹、糖果、经典，天空、雾、棋盘、灯光与后处理会整体换色
 - 圆柱拼接的平滑蛇身 + 球形关节，主题色自发光直给，画面干净不抢走位注意力
+- 无动态光影：只有一盏无阴影主光 + 环境光，无 SSAO/SSR/景深，画面素净通透
 - forma-3d 资产全面进入游戏：蛇头、苹果、五种道具、棋盘装饰瓦片，
   缺资产时自动退回程序化几何体
-- 湿滑金属棋盘：发光缝隙、扫光、微表面法线扰动，开启 SSR 时反射蛇身
+- 湿滑金属棋盘：发光缝隙、扫光、微表面法线扰动
 - 棋盘外圈铺 forma 棋盘格装饰瓦片环，突出游戏区域
 - 屏幕后处理：色差、暗角、电影调色、胶片颗粒，死亡时降饱和 + 闪红
 - 固定 3D 视角：机位锁定面向玩家，只保留滚轮缩放、进食推镜与死亡抖动
@@ -36,13 +37,11 @@
 | MultiMeshInstance3D | `scripts/snake_view.gd`     | 圆柱蛇段与关节各一个 MultiMesh，预分配 1200 实例，按帧更新   |
 | 实例颜色自发光      | `shaders/emissive.gdshader` | 顶点色渐变 + 主题色自发光，风格统一、直给不花哨              |
 | 程序化天空          | `scripts/game.gd`           | ProceduralSkyMaterial 随主题整体换色                         |
-| PBR 地面            | `shaders/board.gdshader`    | 发光缝隙、扫光、噪声法线扰动，SSR 反射蛇身与灯光             |
+| PBR 地面            | `shaders/board.gdshader`    | 发光缝隙、扫光、噪声法线扰动                                 |
 | 墙体着色器          | `shaders/wall.gdshader`     | 顶部棱边发光、菲涅耳轮廓、上行扫描线                         |
-| WorldEnvironment    | `scripts/game.gd`           | SSAO、SSR、深度雾与颜色分级                                  |
-| DirectionalLight3D  | `scripts/game.gd`           | 暖色主光（4 级级联阴影）+ 冷色轮廓光                         |
-| SpotLight3D         | `scripts/snake_view.gd`     | 蛇头随行聚光灯，照亮前进方向                                 |
+| WorldEnvironment    | `scripts/game.gd`           | 环境光、深度雾与颜色分级（无 SSAO/SSR/阴影）                 |
+| DirectionalLight3D  | `scripts/game.gd`           | 唯一的主光，无阴影，明暗交给环境光                           |
 | 屏幕后处理          | `shaders/postfx.gdshader`   | 色差、暗角、电影调色、颗粒；Compatibility 下补偿暗角         |
-| CameraAttributes    | `scripts/camera_rig.gd`     | 固定机位、景深、进食推镜、死亡抖动                           |
 | GPUParticles3D      | `scripts/game.gd`           | 吃食物/死亡爆散、环境浮尘、食物环绕粒子与冲天光柱            |
 | ImmediateMesh       | `scripts/snake_view.gd`     | 每帧重建的地面能量拖尾，顶点色渐隐、传送时自动断开           |
 | Label3D             | `scripts/game.gd`           | 世界空间飘分文字，始终朝向相机且不受深度遮挡                 |
@@ -68,9 +67,10 @@
 godot --path .
 ```
 
-桌面端使用 `forward_plus`，启用 SSAO、SSR、深度雾、景深与聚光灯阴影；
+桌面端使用 `forward_plus`，开启深度雾与后处理；动态光影已全部关闭（无阴影、
+无辅助光源、无 SSAO/SSR/景深），两端渲染一致；
 Web 端按 `project.godot` 的 `renderer/rendering_method.web="gl_compatibility"`
-自动关闭这些特性，并由后处理着色器补偿暗角。
+运行，由后处理着色器补偿暗角。
 
 ## 测试
 
@@ -154,9 +154,9 @@ forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
 ├── scripts/
 │   ├── board_logic.gd    # 纯逻辑：关卡布局、出生点、随机空格
 │   ├── board_view.gd     # 地面、底座、墙体、装饰瓦片环与传送门
-│   ├── snake_view.gd     # MultiMesh 蛇身 + forma 蛇头 + 护盾 + 拖尾 + 随行灯光
-│   ├── food_view.gd      # forma 食物/道具内核、光环、光柱、点光源与环绕粒子
-│   ├── camera_rig.gd     # 固定机位相机、景深、推镜与抖动
+│   ├── snake_view.gd     # MultiMesh 蛇身 + forma 蛇头 + 护盾 + 拖尾
+│   ├── food_view.gd      # forma 食物/道具内核、光环、光柱与环绕粒子
+│   ├── camera_rig.gd     # 固定机位相机、推镜与抖动
 │   ├── postfx.gd         # 屏幕后处理层（色差/暗角/调色/颗粒）
 │   ├── hud.gd            # HUD、菜单、暂停、结算
 │   ├── showcase_view.gd  # 主菜单 3D 展示窗（加载 forma-3d 生成的 snake.glb）
@@ -205,9 +205,8 @@ forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
 
 - 棋盘尺寸换成了世界单位：一格 1.0，蛇身中心高度 0.46
 - 蛇身由圆柱段 + 球关节拼接，传送时跳过跨屏段，并在地面留下能量拖尾
-- 食物、传送门、墙体都是真实几何体，自带光源与阴影
-- 镜头是固定 3D 机位，带景深与进食推镜，死亡抖动通过 `h_offset/v_offset` 实现
-- 桌面端开启 SSAO/SSR/景深，Web 端由后处理补偿暗角
+- 食物、传送门、墙体都是真实几何体，明暗交给环境光与自发光
+- 镜头是固定 3D 机位，带进食推镜，死亡抖动通过 `h_offset/v_offset` 实现
 
 ## 字体
 
