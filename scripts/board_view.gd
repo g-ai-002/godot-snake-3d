@@ -402,7 +402,6 @@ func _rebuild_portals() -> void:
 		light.light_color = colors["special"]
 		light.light_energy = 2.2
 		light.omni_range = 4.0
-		light.light_volumetric_fog_energy = 1.5
 		root.add_child(light)
 
 

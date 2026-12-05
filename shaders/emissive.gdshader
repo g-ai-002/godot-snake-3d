@@ -17,9 +17,10 @@ void fragment() {
 		base *= COLOR.rgb;
 	}
 
-	ALBEDO = base * 0.45;
-	EMISSION = base * emission_energy * (0.75 + energy * 0.6);
+	// 自发光只做点缀，主体明暗交给灯光与顶点色，保证蛇身纹理可读
+	ALBEDO = base * 0.8;
+	EMISSION = base * emission_energy * (0.35 + energy * 0.9);
 	ROUGHNESS = roughness_value;
 	METALLIC = metallic_value;
-	SPECULAR = 0.4;
+	SPECULAR = 0.3;
 }

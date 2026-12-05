@@ -106,7 +106,6 @@ func _ready() -> void:
 	_light.omni_range = 5.0
 	_light.light_energy = 1.4
 	_light.shadow_enabled = false
-	_light.light_volumetric_fog_energy = 2.0
 	_pivot.add_child(_light)
 
 	_particles = GPUParticles3D.new()
