@@ -1,4 +1,5 @@
 body = sphere(0.52) | scale(0.9, 0.9, 0.95) | color(0.30, 0.56, 0.24)
+stripe = sphere(0.28) | scale(0.8, 1.2, 0.45) | move(0, 0, 0.30) | color(0.24, 0.46, 0.20)
 belly = sphere(0.30) | scale(0.9, 1.25, 0.6) | move(0, 0, -0.32) | color(0.78, 0.74, 0.42)
 spot_l = sphere(0.10, at=(0, 0.40, 0.20)) | color(0.22, 0.44, 0.19)
 spot_r = sphere(0.10, at=(0, -0.40, 0.20)) | color(0.22, 0.44, 0.19)
