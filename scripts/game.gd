@@ -1,6 +1,7 @@
 extends Node3D
 
-## 贪吃蛇 3D 主控制器：网格逻辑、状态机、固定镜头、光照环境与 3D 特效调度。
+## 贪吃蛇 3D 主控制器：网格逻辑、状态机、固定镜头、环境与 3D 特效调度。
+## 无阴影、无动态光源，只有一盏主光 + 环境光，画面保持素净。
 
 const COUNTDOWN_TIME := 3.0
 const POWERUP_CHANCE := 0.28
@@ -73,8 +74,6 @@ var _touch_origin := Vector2.ZERO
 var _environment: Environment
 var _sky_material: ProceduralSkyMaterial
 var _key_light: DirectionalLight3D
-var _rim_light: DirectionalLight3D
-var _fill_light: OmniLight3D
 var _dust: GPUParticles3D
 var _dust_process: ParticleProcessMaterial
 var _dust_material: StandardMaterial3D
@@ -162,19 +161,6 @@ func _build_environment() -> void:
 	_environment.fog_height_density = 0.012
 	_environment.fog_aerial_perspective = 0.2
 
-	if _is_forward_plus():
-		_environment.ssao_enabled = true
-		_environment.ssao_radius = 1.5
-		_environment.ssao_intensity = 2.4
-		_environment.ssao_power = 1.5
-		_environment.ssao_light_affect = 0.3
-
-		_environment.ssr_enabled = true
-		_environment.ssr_max_steps = 56
-		_environment.ssr_fade_in = 0.12
-		_environment.ssr_fade_out = 0.2
-		_environment.ssr_depth_tolerance = 0.25
-
 	_environment.adjustment_enabled = true
 	_environment.adjustment_brightness = 1.0
 	_environment.adjustment_contrast = 1.1
@@ -186,31 +172,13 @@ func _build_environment() -> void:
 
 
 func _build_lights() -> void:
+	# 只保留一盏无阴影主光提供体积感，其余明暗交给环境光，画面干净不刺眼
 	_key_light = DirectionalLight3D.new()
 	_key_light.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
 	_key_light.light_energy = 1.7
 	_key_light.light_color = Color("#fff1dd")
-	_key_light.shadow_enabled = true
-	_key_light.directional_shadow_max_distance = 80.0
-	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	_key_light.directional_shadow_blend_splits = true
-	_key_light.shadow_bias = 0.03
-	_key_light.shadow_normal_bias = 1.2
+	_key_light.shadow_enabled = false
 	add_child(_key_light)
-
-	# 冷色边缘光从反方向打来，把蛇和墙从背景里“抠”出来
-	_rim_light = DirectionalLight3D.new()
-	_rim_light.rotation_degrees = Vector3(-24.0, 142.0, 0.0)
-	_rim_light.light_energy = 0.75
-	_rim_light.light_color = Color("#7cc8ff")
-	_rim_light.shadow_enabled = false
-	add_child(_rim_light)
-
-	_fill_light = OmniLight3D.new()
-	_fill_light.position = Vector3(0.0, 12.0, 0.0)
-	_fill_light.omni_range = 80.0
-	_fill_light.light_energy = 0.55
-	add_child(_fill_light)
 
 
 func _build_atmosphere() -> void:
@@ -699,11 +667,9 @@ func _apply_theme() -> void:
 		_sky_material.ground_energy_multiplier = 0.6
 
 	_environment.fog_light_color = colors["bg_top"].lightened(0.12)
-	_fill_light.light_color = colors["glow"]
-	_rim_light.light_color = colors["accent_alt"].lightened(0.2)
 
 	if _dust_material != null:
-		_dust_material.albedo_color = Color(colors["accent"], 0.5)
+		_dust_material.albedo_color = Color(colors["accent"], 0.28)
 
 	hud.apply_theme(colors)
 	postfx.configure(colors, not _is_forward_plus())
