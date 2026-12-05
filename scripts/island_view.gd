@@ -108,6 +108,9 @@ func _build_rocks(board: Board) -> void:
 		if holder == null:
 			holder = ModelLib.fallback_sphere(0.42, Palette.ROCK)
 			holder.scale = Vector3(1.0, 0.72, 0.9)
+		else:
+			# 岩石全哑光，与高光泽的食物拉开材质档次。
+			ModelLib.tune_surfaces(holder, 0.95, 0.0)
 		holder.position = Game.cell_to_world(cell) + Vector3(0.0, 0.3, 0.0)
 		holder.rotation.y = _rock_rng.randf_range(0.0, TAU)
 		add_child(holder)

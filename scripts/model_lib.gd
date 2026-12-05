@@ -45,6 +45,26 @@ static func spawn(path: String, target_size: float, anchor := "center") -> Node3
 	return holder
 
 
+## 表面调校：保留 albedo 颜色的前提下统一改粗糙度/金属度，或按 albedo
+## 提亮自发光（星果等应发亮的物件）。GLB 导入材质在内存中共享，
+## 调一次全实例生效，正好符合"同类物件同质感"。
+static func tune_surfaces(root: Node, roughness := -1.0, metallic := -1.0, emission_boost := 0.0) -> void:
+	for mesh in collect_meshes(root):
+		for s in mesh.mesh.get_surface_count():
+			var mat := mesh.get_active_material(s)
+			if not (mat is StandardMaterial3D):
+				continue
+			var m := mat as StandardMaterial3D
+			if roughness >= 0.0:
+				m.roughness = roughness
+			if metallic >= 0.0:
+				m.metallic = metallic
+			if emission_boost > 0.0:
+				m.emission_enabled = true
+				m.emission = m.albedo_color
+				m.emission_energy_multiplier = emission_boost
+
+
 static func fallback_sphere(radius: float, color: Color) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
 	mesh.radius = radius

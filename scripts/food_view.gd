@@ -57,6 +57,11 @@ func _rebuild_model() -> void:
 	_holder = ModelLib.spawn(path, SIZES.get(kind, 0.5), "bottom")
 	if _holder != null:
 		add_child(_holder)
+		# 浆果高光泽鲜亮，星果带自发光在暮色里可读。
+		if kind == "berry":
+			ModelLib.tune_surfaces(_holder, 0.2, 0.05)
+		else:
+			ModelLib.tune_surfaces(_holder, 0.25, 0.1, 0.55)
 		return
 	var color := Palette.BERRY if kind == "berry" else Palette.STAR
 	_fallback = ModelLib.fallback_sphere(0.24, color)

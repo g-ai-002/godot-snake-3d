@@ -105,12 +105,16 @@ func _build_environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.fog_enabled = true
 	environment.fog_light_color = Palette.FOG_COLOR
-	environment.fog_density = 0.008
+	environment.fog_density = 0.0035
 	environment.fog_sky_affect = 0.05
-	environment.fog_aerial_perspective = 0.25
+	environment.fog_aerial_perspective = 0.12
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.5
 	environment.glow_bloom = 0.05
+	environment.ssao_enabled = true
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.15
+	environment.adjustment_saturation = 1.08
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -124,6 +128,13 @@ func _build_sun() -> void:
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-34.0, -38.0, 0.0)
+	# 轮廓光：低强度冷色补光从主光反方向打，背光面不再死灰；不开阴影避免双影。
+	var rim := DirectionalLight3D.new()
+	rim.light_color = Color(0.55, 0.68, 0.95)
+	rim.light_energy = 0.3
+	rim.shadow_enabled = false
+	rim.rotation_degrees = Vector3(-20.0, 142.0, 0.0)
+	add_child(rim)
 
 
 static func cell_to_world(cell: Vector2i) -> Vector3:
