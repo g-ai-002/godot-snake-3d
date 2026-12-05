@@ -42,12 +42,10 @@ func _create(sound: String) -> AudioStream:
 	match sound:
 		"eat":
 			return Synth.eat()
-		"powerup":
+		"star":
 			return Synth.powerup()
 		"death":
 			return Synth.death()
-		"shield":
-			return Synth.shield_break()
 		"count":
 			return Synth.countdown()
 		"go":

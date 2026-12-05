@@ -108,14 +108,6 @@ static func death() -> AudioStreamWAV:
 	return _to_wav(buf)
 
 
-static func shield_break() -> AudioStreamWAV:
-	var buf := _buffer(0.4)
-	_tone(buf, 0.0, 0.3, 1800.0, 0.22, "sine", -0.6)
-	_tone(buf, 0.02, 0.2, 2600.0, 0.12, "triangle", -0.4)
-	_noise(buf, 0.0, 0.12, 0.1, 0.5)
-	return _to_wav(buf)
-
-
 static func countdown() -> AudioStreamWAV:
 	var buf := _buffer(0.16)
 	_tone(buf, 0.0, 0.12, 520.0, 0.22, "square")

@@ -1,35 +1,32 @@
 class_name Palette
 extends RefCounted
 
-## 固定配色（与 flutter-defense 同一套设计语言）：
-## 胡萝卜橙 #E4572E 为主、草绿 #6FB544 / #3E6B2C 为辅、奶油底 #FBF7EA。
-## 所有渲染层只读这里，不再有可切换主题。
+## 黄昏浮岛配色：暮蓝天空、暖橙霞光、草绿浮岛、琥珀点缀。
+## 全局唯一一套配色，与 forma 资产里烘焙的顶点色保持同一色板。
 
-const COLORS := {
-	"bg_top": Color("#FBF7EA"),
-	"bg_bottom": Color("#FBF7EA"),
-	"board": Color("#FDFBF0"),
-	"board_alt": Color("#F2EBD8"),
-	"grid": Color("#D9D2B4"),
-	"frame": Color("#B98C52"),
-	"wall": Color("#D9D2B4"),
-	"wall_edge": Color("#9E9678"),
-	"head": Color("#DDEFC8"),
-	"body": Color("#6FB544"),
-	"tail": Color("#3E6B2C"),
-	"glow": Color("#F6E27A"),
-	"food": Color("#E4572E"),
-	"accent": Color("#E4572E"),
-	"accent_alt": Color("#3E7FA6"),
-	"panel": Color("#FFFDF6"),
-	"panel_border": Color("#E4D9C1"),
-	"text": Color("#2E2A21"),
-	"text_dim": Color("#7B7260"),
-	"danger": Color("#B3261E"),
-	"warning": Color("#F2A03D"),
-	"special": Color("#3E7FA6"),
-}
+const SKY_TOP := Color("#2b3a66")
+const SKY_HORIZON := Color("#f2955e")
+const GROUND_BOTTOM := Color("#241d33")
+const GROUND_HORIZON := Color("#c8705a")
+const SUN_COLOR := Color("#ffd9a0")
+const AMBIENT := Color("#8f83b0")
+const FOG_COLOR := Color("#d18a63")
 
+const GRASS_A := Color("#9dbd70")
+const GRASS_B := Color("#8aae5f")
+const EARTH := Color("#7c5f45")
+const EARTH_DEEP := Color("#5f4632")
+const ROCK := Color("#93897f")
+const MOSS := Color("#5f8a46")
 
-static func colors() -> Dictionary:
-	return COLORS
+const SNAKE_BODY := Color("#4d9b3c")
+const SNAKE_HEAD := Color("#5aab47")
+const BELLY := Color("#ccbf6e")
+
+const BERRY := Color("#d9402f")
+const STAR := Color("#f0b93b")
+
+const UI_PANEL := Color(0.09, 0.08, 0.13, 0.85)
+const UI_TEXT := Color("#fff3e0")
+const UI_DIM := Color("#c9bfae")
+const UI_ACCENT := Color("#f2955e")
