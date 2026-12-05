@@ -7,12 +7,12 @@
 
 - 六种关卡：空旷、边墙、立柱阵、十字回廊、回字迷宫、传送门
 - 五种道具：加速、减速、护盾、磁铁、双倍分，HUD 显示剩余时间，道具为 forma-3d 建模
-- 三套配色：霓虹、糖果、经典，天空、雾、棋盘、灯光与后处理会整体换色
+- 三套配色：霓虹、糖果、经典，作用于 HUD 与蛇/食物/道具；背景与棋盘固定白底
 - 圆柱拼接的平滑蛇身 + 球形关节，主题色自发光直给，画面干净不抢走位注意力
-- 无动态光影：只有一盏无阴影主光 + 环境光，无 SSAO/SSR/景深，画面素净通透
+- 无动态光影：只有一盏无阴影主光 + 环境光，无天空、无雾、无 SSAO/SSR/景深
 - forma-3d 资产全面进入游戏：蛇头、苹果、五种道具、棋盘装饰瓦片，
   缺资产时自动退回程序化几何体
-- 湿滑金属棋盘：发光缝隙、扫光、微表面法线扰动
+- 白底浅灰格线棋盘 + 浅色墙体底座，突出各资产本身的材质
 - 棋盘外圈铺 forma 棋盘格装饰瓦片环，突出游戏区域
 - 屏幕后处理：色差、暗角、电影调色、胶片颗粒，死亡时降饱和 + 闪红
 - 固定 3D 视角：机位锁定面向玩家，只保留滚轮缩放、进食推镜与死亡抖动
@@ -36,10 +36,8 @@
 | ------------------- | --------------------------- | ------------------------------------------------------------ |
 | MultiMeshInstance3D | `scripts/snake_view.gd`     | 圆柱蛇段与关节各一个 MultiMesh，预分配 1200 实例，按帧更新   |
 | 实例颜色自发光      | `shaders/emissive.gdshader` | 顶点色渐变 + 主题色自发光，风格统一、直给不花哨              |
-| 程序化天空          | `scripts/game.gd`           | ProceduralSkyMaterial 随主题整体换色                         |
-| PBR 地面            | `shaders/board.gdshader`    | 发光缝隙、扫光、噪声法线扰动                                 |
-| 墙体着色器          | `shaders/wall.gdshader`     | 顶部棱边发光、菲涅耳轮廓、上行扫描线                         |
-| WorldEnvironment    | `scripts/game.gd`           | 环境光、深度雾与颜色分级（无 SSAO/SSR/阴影）                 |
+| 白底棋盘格线        | `shaders/board.gdshader`    | 白底 + 浅灰细格线（fwidth 抗锯齿），只给走位参照             |
+| WorldEnvironment    | `scripts/game.gd`           | 纯色白背景 + 均匀环境光（无天空/雾/SSAO/SSR/阴影）           |
 | DirectionalLight3D  | `scripts/game.gd`           | 唯一的主光，无阴影，明暗交给环境光                           |
 | 屏幕后处理          | `shaders/postfx.gdshader`   | 色差、暗角、电影调色、颗粒；Compatibility 下补偿暗角         |
 | GPUParticles3D      | `scripts/game.gd`           | 吃食物/死亡爆散、环境浮尘、食物环绕粒子与冲天光柱            |
@@ -67,10 +65,8 @@
 godot --path .
 ```
 
-桌面端使用 `forward_plus`，开启深度雾与后处理；动态光影已全部关闭（无阴影、
-无辅助光源、无 SSAO/SSR/景深），两端渲染一致；
-Web 端按 `project.godot` 的 `renderer/rendering_method.web="gl_compatibility"`
-运行，由后处理着色器补偿暗角。
+桌面端与 Web 端渲染一致：白底纯色背景、一盏无阴影主光 + 环境光，
+无天空、无雾、无阴影、无 SSAO/SSR/景深。
 
 ## 测试
 
@@ -166,9 +162,7 @@ forma-3d eval --scene --out assets/models/tile_dark.glb tools/tile_dark.forma
 │   ├── sfx.gd            # 音效播放器池（Autoload）
 │   └── save_data.gd      # 配置与最高分（Autoload）
 ├── shaders/
-│   ├── board.gdshader    # 湿滑金属地面
-│   ├── ground.gdshader   # 棋盘外的大地面
-│   ├── wall.gdshader     # 墙体棱边发光
+│   ├── board.gdshader    # 白底浅灰格线棋盘
 │   ├── emissive.gdshader # 蛇身/蛇头主题色自发光
 │   ├── food.gdshader     # 食物/道具内核
 │   ├── beam.gdshader     # 食物光柱
@@ -241,6 +235,11 @@ Web 端拿不到系统字体，所以 `scripts/ui_font.gd` 会优先加载
 - 亮度重校：蛇身自发光收敛为点缀（emission 0.45、粗糙度 0.4、金属度 0.1），
   顶点色渐变纹理在主光下清晰可读；环境光 0.35→0.85、天空能量 1.0，
   深度雾密度减半，浮尘粒子 140→60，整体不再发黑、不再糊成一团光
+- 光影全关：主光去掉阴影，删除冷色轮廓光、顶部补光、蛇头随行灯与聚光灯、
+  食物与传送门点光源，关闭 SSAO/SSR 与相机景深，浮尘粒子整体移除
+- 白底化：背景改为纯色白底（移除天空与雾），棋盘换成白底浅灰格线，墙体/底座/
+  边框/立柱改浅色哑光材质，删除湿滑金属棋盘着色器与地面/墙体着色器；
+  食物光柱、拖尾、传送门光圈由加法混合改为普通透明混合，白底下依然可见
 
 ### v0.2.0
 

@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode cull_disabled, blend_add, unshaded, depth_draw_never;
+render_mode cull_disabled, unshaded, depth_draw_never;
 
-// 食物上方直冲天空的光柱：加法混合 + 上淡出 + 流动条纹，远远就能看到食物位置。
+// 食物上方直冲天空的光柱：半透明 + 上淡出 + 流动条纹，远远就能看到食物位置。
 
 uniform vec4 beam_color : source_color = vec4(1.0, 0.4, 0.5, 1.0);
 uniform float strength = 0.5;

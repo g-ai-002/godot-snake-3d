@@ -1,11 +1,17 @@
 class_name BoardView
 extends Node3D
 
-## 3D 棋盘：湿滑发光地面 + 厚底座 + 发光棱边墙体 + forma 装饰瓦片环 + 传送门。
+## 3D 棋盘：白底浅灰格线棋盘 + 浅色底座与墙体 + forma 装饰瓦片环 + 传送门。
+## 不用发光着色器，明暗交给环境光，突出资产本身的材质。
 
 const CELL := 1.0
 const WALL_HEIGHT := 0.9
 const GROUND_SIZE := 260.0
+const BOARD_COLOR := Color(0.97, 0.97, 0.95)
+const LINE_COLOR := Color(0.8, 0.8, 0.78)
+const WALL_COLOR := Color(0.88, 0.88, 0.85)
+const SLAB_COLOR := Color(0.85, 0.85, 0.82)
+const GROUND_COLOR := Color(0.93, 0.93, 0.91)
 const TILE_LIGHT_PATH := "res://assets/models/tile_light.glb"
 const TILE_DARK_PATH := "res://assets/models/tile_dark.glb"
 
@@ -20,10 +26,7 @@ var _floor: MeshInstance3D
 var _slab: MeshInstance3D
 var _ground: MeshInstance3D
 var _floor_material: ShaderMaterial
-var _ground_material: ShaderMaterial
 var _wall_multi: MultiMeshInstance3D
-var _wall_cap: MultiMeshInstance3D
-var _wall_material: ShaderMaterial
 var _rim: Node3D
 var _pillars: Node3D
 var _tiles: Node3D
@@ -32,7 +35,6 @@ var _tile_dark_multi: MultiMeshInstance3D
 var _portal_root: Node3D
 var _portal_material: StandardMaterial3D
 var _portal_disc_material: StandardMaterial3D
-var _energy := 0.0
 
 
 func _ready() -> void:
@@ -51,9 +53,9 @@ func _ready() -> void:
 	slab_mesh.size = Vector3(1.0, 0.7, 1.0)
 	_slab.mesh = slab_mesh
 	var slab_material := StandardMaterial3D.new()
-	slab_material.albedo_color = Color("#04080e")
-	slab_material.roughness = 0.55
-	slab_material.metallic = 0.6
+	slab_material.albedo_color = SLAB_COLOR
+	slab_material.roughness = 0.7
+	slab_material.metallic = 0.0
 	_slab.material_override = slab_material
 	add_child(_slab)
 
@@ -61,16 +63,14 @@ func _ready() -> void:
 	var ground_mesh := PlaneMesh.new()
 	ground_mesh.size = Vector2(GROUND_SIZE, GROUND_SIZE)
 	_ground.mesh = ground_mesh
-	_ground_material = ShaderMaterial.new()
-	_ground_material.shader = preload("res://shaders/ground.gdshader")
-	_ground.material_override = _ground_material
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = GROUND_COLOR
+	ground_material.roughness = 0.8
+	ground_material.metallic = 0.0
+	_ground.material_override = ground_material
 	_ground.position = Vector3(0.0, -0.76, 0.0)
 	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
-
-	_wall_material = ShaderMaterial.new()
-	_wall_material.shader = preload("res://shaders/wall.gdshader")
-	_wall_material.set_shader_parameter("wall_height", WALL_HEIGHT)
 
 	_wall_multi = MultiMeshInstance3D.new()
 	var multi := MultiMesh.new()
@@ -80,28 +80,12 @@ func _ready() -> void:
 	multi.mesh = box
 	multi.instance_count = 1
 	_wall_multi.multimesh = multi
-	_wall_multi.material_override = _wall_material
-	_wall_multi.extra_cull_margin = 64.0
+	var wall_material := StandardMaterial3D.new()
+	wall_material.albedo_color = WALL_COLOR
+	wall_material.roughness = 0.65
+	wall_material.metallic = 0.0
+	_wall_multi.material_override = wall_material
 	add_child(_wall_multi)
-
-	var cap_material := StandardMaterial3D.new()
-	cap_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cap_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cap_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	cap_material.albedo_color = Color(1.0, 1.0, 1.0, 0.85)
-
-	_wall_cap = MultiMeshInstance3D.new()
-	var cap_multi := MultiMesh.new()
-	cap_multi.transform_format = MultiMesh.TRANSFORM_3D
-	var cap_box := BoxMesh.new()
-	cap_box.size = Vector3(0.98, 0.045, 0.98)
-	cap_multi.mesh = cap_box
-	cap_multi.instance_count = 1
-	_wall_cap.multimesh = cap_multi
-	_wall_cap.material_override = cap_material
-	_wall_cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_wall_cap.extra_cull_margin = 64.0
-	add_child(_wall_cap)
 
 	_rim = Node3D.new()
 	add_child(_rim)
@@ -120,14 +104,13 @@ func _ready() -> void:
 
 	_portal_material = StandardMaterial3D.new()
 	_portal_material.emission_enabled = true
-	_portal_material.emission_energy_multiplier = 5.0
+	_portal_material.emission_energy_multiplier = 3.0
 	_portal_material.metallic = 0.4
 	_portal_material.roughness = 0.25
 
 	_portal_disc_material = StandardMaterial3D.new()
 	_portal_disc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_portal_disc_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_portal_disc_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_portal_disc_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_portal_root = Node3D.new()
@@ -153,24 +136,7 @@ func configure(
 	slab_mesh.size = Vector3(cols + 1.6, 0.7, rows + 1.6)
 	_slab.position = Vector3(0.0, -0.36, 0.0)
 
-	_floor_material.set_shader_parameter("base_color", colors["board"])
-	_floor_material.set_shader_parameter("line_color", colors["grid"])
-	_floor_material.set_shader_parameter("glow_color", colors["glow"])
-	_floor_material.set_shader_parameter("accent_color", colors["accent_alt"])
-	_floor_material.set_shader_parameter("glow_strength", 1.5)
 	_floor_material.set_shader_parameter("board_size", Vector2(cols, rows))
-	_floor_material.set_shader_parameter("energy", _energy)
-
-	_ground_material.set_shader_parameter("base_color", colors["bg_bottom"].darkened(0.4))
-	_ground_material.set_shader_parameter("grid_color", colors["grid"])
-
-	_wall_material.set_shader_parameter("albedo_color", colors["wall"].darkened(0.2))
-	_wall_material.set_shader_parameter("edge_color", colors["wall_edge"])
-	_wall_material.set_shader_parameter("edge_energy", 2.2)
-	_wall_material.set_shader_parameter("energy", _energy)
-
-	var cap_material := _wall_cap.material_override as StandardMaterial3D
-	cap_material.albedo_color = Color(colors["wall_edge"], 0.9)
 
 	_portal_material.albedo_color = colors["special"].darkened(0.6)
 	_portal_material.emission = colors["special"]
@@ -183,32 +149,17 @@ func configure(
 	_rebuild_portals()
 
 
-func set_energy(value: float) -> void:
-	if is_equal_approx(_energy, value):
-		return
-	_energy = value
-	_floor_material.set_shader_parameter("energy", value)
-	_wall_material.set_shader_parameter("energy", value)
-
-
 func _rebuild_walls() -> void:
 	var multi: MultiMesh = _wall_multi.multimesh
-	var cap: MultiMesh = _wall_cap.multimesh
-	var count := maxi(1, walls.size())
-	multi.instance_count = count
-	cap.instance_count = count
+	multi.instance_count = maxi(1, walls.size())
 	var index := 0
 	for cell in walls:
 		var base := cell_world(cell)
 		multi.set_instance_transform(
 			index, Transform3D(Basis(), base + Vector3(0.0, WALL_HEIGHT * 0.5, 0.0))
 		)
-		cap.set_instance_transform(
-			index, Transform3D(Basis(), base + Vector3(0.0, WALL_HEIGHT + 0.01, 0.0))
-		)
 		index += 1
 	_wall_multi.visible = not walls.is_empty()
-	_wall_cap.visible = not walls.is_empty()
 
 
 func _rebuild_rim() -> void:
@@ -216,12 +167,9 @@ func _rebuild_rim() -> void:
 		child.queue_free()
 
 	var material := StandardMaterial3D.new()
-	material.albedo_color = colors["frame"].darkened(0.5)
-	material.emission_enabled = true
-	material.emission = colors["frame"]
-	material.emission_energy_multiplier = 2.6
-	material.metallic = 0.6
-	material.roughness = 0.2
+	material.albedo_color = Color(0.8, 0.8, 0.77)
+	material.roughness = 0.7
+	material.metallic = 0.0
 
 	var half_x := cols * 0.5 + 0.4
 	var half_z := rows * 0.5 + 0.4
@@ -247,24 +195,23 @@ func _rebuild_pillars() -> void:
 		child.queue_free()
 
 	var column_material := StandardMaterial3D.new()
-	column_material.albedo_color = colors["panel"].darkened(0.45)
-	column_material.roughness = 0.28
-	column_material.metallic = 0.85
+	column_material.albedo_color = Color(0.9, 0.9, 0.87)
+	column_material.roughness = 0.7
+	column_material.metallic = 0.0
 
-	var glow_material := StandardMaterial3D.new()
-	glow_material.emission_enabled = true
-	glow_material.emission_energy_multiplier = 4.0
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(0.7, 0.7, 0.67)
+	ring_material.roughness = 0.6
+	ring_material.metallic = 0.0
 
 	var offset := Vector2(cols, rows) * 0.5 + Vector2(2.4, 2.4)
 	var corners := [
-		[Vector3(-offset.x, 0.0, -offset.y), colors["accent"]],
-		[Vector3(offset.x, 0.0, -offset.y), colors["special"]],
-		[Vector3(-offset.x, 0.0, offset.y), colors["special"]],
-		[Vector3(offset.x, 0.0, offset.y), colors["accent"]],
+		Vector3(-offset.x, 0.0, -offset.y),
+		Vector3(offset.x, 0.0, -offset.y),
+		Vector3(-offset.x, 0.0, offset.y),
+		Vector3(offset.x, 0.0, offset.y),
 	]
-	for corner in corners:
-		var base: Vector3 = corner[0]
-		var tint: Color = corner[1]
+	for base in corners:
 		var column := MeshInstance3D.new()
 		var column_mesh := CylinderMesh.new()
 		column_mesh.top_radius = 0.34
@@ -285,9 +232,7 @@ func _rebuild_pillars() -> void:
 		ring.mesh = ring_mesh
 		ring.position = base + Vector3(0.0, 3.55, 0.0)
 		ring.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-		var ring_mat := glow_material.duplicate() as StandardMaterial3D
-		ring_mat.emission = tint
-		ring.material_override = ring_mat
+		ring.material_override = ring_material
 		_pillars.add_child(ring)
 
 
