@@ -77,7 +77,18 @@ func _test_synth() -> void:
 
 func _test_assets() -> void:
 	print("· forma 资产")
-	for path in ["res://assets/models/snake_head.glb", "res://assets/models/apple.glb"]:
+	var paths := [
+		"res://assets/models/snake_head.glb",
+		"res://assets/models/apple.glb",
+		"res://assets/models/speed_up.glb",
+		"res://assets/models/slow_down.glb",
+		"res://assets/models/shield.glb",
+		"res://assets/models/magnet.glb",
+		"res://assets/models/double.glb",
+		"res://assets/models/tile_light.glb",
+		"res://assets/models/tile_dark.glb",
+	]
+	for path in paths:
 		# 本地没跑 forma-3d 时允许缺失（CI 构建时一定会生成）
 		if not ResourceLoader.exists(path):
 			print("  [SKIP] 未生成 ", path)
