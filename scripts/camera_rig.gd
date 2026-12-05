@@ -1,17 +1,15 @@
 class_name CameraRig
 extends Node3D
 
-## 固定机位相机：锁定在蛇头出发方向（+X）的正后方，屏幕上方即前进方向，
-## 只保留约 18° 的侧倾维持立体感，以及滚轮缩放与死亡震屏；
-## 焦点由游戏层喂入（对局跟随蛇头，菜单看岛心）。
+## 固定机位相机：正后方垂直面向玩家，屏幕上方即前进方向；
+## 对局全程静止（焦点恒在岛心），只保留滚轮缩放与死亡震屏。
 
-const YAW := -PI * 0.5 - deg_to_rad(18.0)
-const PITCH := deg_to_rad(40.0)
+const YAW := -PI * 0.5
+const PITCH := deg_to_rad(55.0)
 const DIST_MIN := 7.0
 const DIST_MAX := 20.0
 
-var distance := 15.0
-var focus := Vector3.ZERO
+var distance := 16.0
 
 var _camera: Camera3D
 var _shake := 0.0
@@ -38,7 +36,7 @@ func flat_forward() -> Vector2:
 
 
 func _process(delta: float) -> void:
-	position = focus
+	position = Vector3.ZERO
 	var offset := Vector3(
 		sin(YAW) * cos(PITCH),
 		sin(PITCH),
@@ -55,11 +53,6 @@ func _process(delta: float) -> void:
 			_noise.get_noise_2d(0.0, _shake_time * 40.0),
 			0.0
 		) * _shake * 0.35
-
-
-## 每帧由游戏层喂入焦点（通常为蛇头），平滑趋近。
-func follow(point: Vector3, delta: float) -> void:
-	focus = focus.lerp(point, 1.0 - exp(-7.0 * delta))
 
 
 func _unhandled_input(event: InputEvent) -> void:
