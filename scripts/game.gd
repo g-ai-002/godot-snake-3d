@@ -128,7 +128,6 @@ static func cell_to_world(cell: Vector2i) -> Vector3:
 func enter_menu() -> void:
 	state = State.MENU
 	_new_run()
-	camera_rig.follow(Vector3.ZERO, 1.0)
 	hud.show_menu(SaveData.best)
 
 
@@ -176,13 +175,6 @@ func advance(delta: float) -> void:
 func _process(delta: float) -> void:
 	if auto_tick:
 		advance(delta)
-	if snake != null and not snake.cells.is_empty():
-		camera_rig.follow(
-			Game.cell_to_world(snake.cells[0]) + Vector3(0.0, 0.5, 0.0)
-			if state in [State.PLAYING, State.COUNTDOWN, State.PAUSED, State.FALLING, State.OVER]
-			else Vector3.ZERO,
-			delta
-		)
 
 
 func _advance_menu(delta: float) -> void:
