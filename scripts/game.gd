@@ -1,247 +1,152 @@
+class_name Game
 extends Node3D
 
-## 贪吃蛇 3D 主控制器：网格逻辑、状态机、固定镜头、环境与 3D 特效调度。
-## 白底、无天空无雾、无阴影与动态光源，固定一套防御塔同款配色，无主题切换。
+## 游戏主控：状态机（菜单演示 / 倒计时 / 对局 / 暂停 / 坠落 / 结算）、
+## 节奏步进、食物与星果、相机相对转向输入、自动驾驶演示。
+## 场景内其余节点全部由代码搭建，便于无头测试。
 
-const COUNTDOWN_TIME := 3.0
-const POWERUP_CHANCE := 0.28
-const BODY_Y := 0.46
-const POPUP_POOL_SIZE := 8
-const BURST_POOL_SIZE := 6
-const BURST_AMOUNT := 44
+enum State { MENU, COUNTDOWN, PLAYING, PAUSED, FALLING, OVER }
+enum Step { MOVED, ATE_BERRY, ATE_STAR, DEAD }
 
-const EFFECT_DURATIONS := {
-	"speed_up": 6.0,
-	"slow_down": 5.0,
-	"shield": 10.0,
-	"magnet": 6.0,
-	"double": 8.0,
-}
-const EFFECT_LABELS := {
-	"speed_up": "加速",
-	"slow_down": "减速",
-	"shield": "护盾",
-	"magnet": "磁铁",
-	"double": "双倍",
-}
-const POWERUPS := ["speed_up", "slow_down", "shield", "magnet", "double"]
-const POWERUP_COLORS := {
-	"speed_up": Color("#F2A03D"),
-	"slow_down": Color("#3E7FA6"),
-	"shield": Color("#4C8F3B"),
-	"magnet": Color("#C84520"),
-	"double": Color("#F6E27A"),
-}
+const CELL := 1.0
+const BASE_STEP_MS := 240.0
+const MIN_STEP_MS := 110.0
+const STEP_RAMP_MS := 6.0
+const BERRY_SCORE := 10
+const STAR_SCORE := 30
+const STAR_GROW := 2
+const STAR_LIFETIME := 6.0
+const STAR_URGENT := 2.0
+const BERRIES_PER_STAR := 5
+const COUNTDOWN_TOTAL := 2.4
+const FALL_TIME := 1.4
+const DEMO_RESPAWN := 1.2
 
-const SIZES := [15, 20, 25]
-const SIZE_LABELS := ["小 15×15", "中 20×20", "大 25×25"]
-const SPEEDS := [300, 200, 100]
-const SPEED_LABELS := ["慢速", "中速", "快速"]
+var state: int = State.MENU
+var auto_tick := true
 
-enum State { MENU, COUNTDOWN, PLAYING, PAUSED, OVER }
-
-var state := State.MENU
-var cols := 20
-var rows := 20
-var speed_ms := 200
-var level_index := 0
-var colors: Dictionary = Palette.colors()
-
-var cells: Array[Vector2i] = []
-var previous_cells: Array[Vector2i] = []
-var direction := Vector2i.RIGHT
-var queued: Array[Vector2i] = []
-var food_cell := Vector2i(-1, -1)
-var food_kind := ""
-var walls := {}
-var portals := {}
-
-var score := 0
-var best := 0
-var effects := {}
-var shield_charge := false
-var tick_accum := 0.0
-var countdown := 0.0
-var go_timer := 0.0
-var hud_accum := 0.0
-var dead := false
-
+var board: Board
+var snake: SnakeLogic
 var rng := RandomNumberGenerator.new()
 
-var _best_at_start := 0
-var _touch_origin := Vector2.ZERO
-var _environment: Environment
-var _key_light: DirectionalLight3D
+var score := 0
+var berries_eaten := 0
+var step_ms := BASE_STEP_MS
+var countdown_left := 0.0
+var star_left := 0.0
+var star_cell := Vector2i(-999, -999)
+var food_cell := Vector2i(-999, -999)
+var grow_debt := 0
+var fall_left := 0.0
+var demo_respawn := 0.0
+var last_result: int = Step.MOVED
 
-# 飘字与爆散粒子常驻复用，避免每次吃食物都新建节点/材质/网格造成掉帧。
-var _popup_pool: Array[Label3D] = []
-var _popup_index := 0
-var _burst_pool: Array[GPUParticles3D] = []
-var _burst_index := 0
+var island: IslandView
+var snake_view: SnakeView
+var food_view: FoodView
+var camera_rig: CameraRig
+var hud: Hud
 
-@onready var board_view: BoardView = $Board
-@onready var snake_view: SnakeView = $Snake
-@onready var food_view: FoodView = $Food
-@onready var rig: CameraRig = $CameraRig
-@onready var hud: HudView = $UI/HUD
-@onready var postfx: PostFx = $PostFx
+var _accum := 0.0
+var _prev_cells: Array[Vector2i] = []
 
 
 func _ready() -> void:
-	rng.randomize()
-	_load_settings()
 	_build_environment()
-	_build_lights()
-	_warm_effects()
+	_build_sun()
 
+	island = IslandView.new()
+	add_child(island)
+	snake_view = SnakeView.new()
+	add_child(snake_view)
+	food_view = FoodView.new()
+	add_child(food_view)
+	camera_rig = CameraRig.new()
+	add_child(camera_rig)
+	hud = Hud.new()
+	add_child(hud)
+	hud.build(SaveData.best, SaveData.muted)
 	hud.start_pressed.connect(start_game)
-	hud.restart_pressed.connect(start_game)
 	hud.resume_pressed.connect(toggle_pause)
+	hud.restart_pressed.connect(start_game)
 	hud.menu_pressed.connect(enter_menu)
-	hud.pause_pressed.connect(toggle_pause)
-	hud.mute_pressed.connect(_toggle_mute)
-	hud.option_cycled.connect(_cycle_option)
+	hud.mute_toggled.connect(func(value: bool) -> void:
+		SaveData.muted = value
+		SaveData.save_data()
+		Sfx.set_muted(value)
+	)
+	Sfx.set_muted(SaveData.muted)
+	Sfx.start_music()
 
-	_apply_theme()
-	_setup_board()
-	_spawn_food()
-	_update_menu_texts()
-	hud.set_muted(SaveData.muted)
-	hud.set_best(best)
-	hud.update_stats(0, best, cells.size())
-	hud.enter_menu()
-
-
-func _load_settings() -> void:
-	cols = SaveData.board_size
-	if not SIZES.has(cols):
-		cols = 20
-	rows = cols
-	speed_ms = SaveData.speed_ms
-	if not SPEEDS.has(speed_ms):
-		speed_ms = 200
-	level_index = clampi(SaveData.level, 0, BoardLogic.level_count() - 1)
-	best = SaveData.best
-
-
-func _is_forward_plus() -> bool:
-	return RenderingServer.get_current_rendering_method() == "forward_plus"
+	enter_menu()
 
 
 func _build_environment() -> void:
-	# 白底环境：纯色背景 + 均匀环境光，不设天空与雾，突出资产本身的材质
-	_environment = Environment.new()
-	_environment.background_mode = Environment.BG_COLOR
-	_environment.background_color = Color("#FBF7EA")
-
-	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = Color(0.95, 0.94, 0.9)
-	_environment.ambient_light_energy = 1.0
-
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Palette.SKY_TOP
+	sky_material.sky_horizon_color = Palette.SKY_HORIZON
+	sky_material.ground_bottom_color = Palette.GROUND_BOTTOM
+	sky_material.ground_horizon_color = Palette.GROUND_HORIZON
+	sky_material.sun_angle_max = deg_to_rad(20.0)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Palette.AMBIENT
+	environment.ambient_light_energy = 1.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_enabled = true
+	environment.fog_light_color = Palette.FOG_COLOR
+	environment.fog_density = 0.012
+	environment.fog_sky_affect = 0.08
+	environment.fog_aerial_perspective = 0.3
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.5
+	environment.glow_bloom = 0.05
 	var world := WorldEnvironment.new()
-	world.environment = _environment
+	world.environment = environment
 	add_child(world)
 
 
-func _build_lights() -> void:
-	# 只保留一盏无阴影主光提供体积感，其余明暗交给环境光，画面干净不刺眼
-	_key_light = DirectionalLight3D.new()
-	_key_light.rotation_degrees = Vector3(-52.0, -38.0, 0.0)
-	_key_light.light_energy = 1.7
-	_key_light.light_color = Color("#fff1dd")
-	_key_light.shadow_enabled = false
-	add_child(_key_light)
+func _build_sun() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Palette.SUN_COLOR
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 60.0
+	add_child(sun)
+	sun.rotation_degrees = Vector3(-34.0, -38.0, 0.0)
 
 
-func _process(delta: float) -> void:
-	match state:
-		State.MENU:
-			pass
-		State.COUNTDOWN:
-			_process_countdown(delta)
-		State.PLAYING:
-			_tick_effects(delta)
-			tick_accum += delta
-			var interval := _interval()
-			var guard := 0
-			while tick_accum >= interval and guard < 4:
-				tick_accum -= interval
-				_tick()
-				guard += 1
-				if state != State.PLAYING:
-					break
-			if state == State.PLAYING:
-				var progress := clampf(tick_accum / maxf(interval, 0.001), 0.0, 1.0)
-				snake_view.update_snake(
-					previous_cells, cells, progress, direction, dead, shield_charge
-				)
-		_:
-			pass
-
-	if go_timer > 0.0:
-		go_timer -= delta
-		if go_timer <= 0.0:
-			hud.hide_countdown()
-
-	_update_theme_energy()
-	_update_hud(delta)
-
-
-func _update_theme_energy() -> void:
-	var energy := 0.0
-	if effects.has("speed_up"):
-		energy = 1.0
-	elif effects.has("double"):
-		energy = 0.6
-	elif effects.has("magnet"):
-		energy = 0.4
-	snake_view.set_energy(energy)
-
-
-# ---------------------------------------------------------------- 流程
-
-func start_game() -> void:
-	Engine.time_scale = 1.0
-	dead = false
-	score = 0
-	_best_at_start = best
-	effects.clear()
-	shield_charge = false
-	tick_accum = 0.0
-	go_timer = 0.0
-	rig.add_shake(0.0)
-	rig.add_punch(0.0)
-	postfx.clear()
-
-	_setup_board()
-	_spawn_food()
-
-	state = State.COUNTDOWN
-	countdown = COUNTDOWN_TIME
-	hud.enter_game()
-	hud.update_stats(score, best, cells.size())
-	hud.set_effects(effects)
-	hud.set_best(best)
-	hud.show_countdown(str(int(COUNTDOWN_TIME)))
-	Sfx.play("count")
-	Sfx.start_music()
-	snake_view.update_snake(cells, cells, 1.0, direction, false, false)
+static func cell_to_world(cell: Vector2i) -> Vector3:
+	var half := float(Board.SIZE - 1) * 0.5
+	return Vector3(float(cell.x) - half, 0.0, float(cell.y) - half)
 
 
 func enter_menu() -> void:
-	Engine.time_scale = 1.0
 	state = State.MENU
-	dead = false
-	effects.clear()
-	shield_charge = false
-	rig.add_punch(0.0)
-	postfx.clear()
-	SaveData.save_data()
-	_setup_board()
-	_spawn_food()
-	_update_menu_texts()
-	hud.set_best(best)
-	hud.enter_menu()
+	_new_run()
+	camera_rig.auto_spin = true
+	camera_rig.follow(Vector3.ZERO, 1.0)
+	hud.show_menu(SaveData.best)
+
+
+func start_game() -> void:
+	state = State.COUNTDOWN
+	_new_run()
+	camera_rig.auto_spin = false
+	countdown_left = COUNTDOWN_TOTAL
+	hud.show_countdown(3)
+	hud.update_game(score, snake.cells.size(), _speed_level(), 0.0, false)
+
+
+func begin_play() -> void:
+	state = State.PLAYING
+	_accum = 0.0
+	hud.show_game()
+	Sfx.play("go")
 
 
 func toggle_pause() -> void:
@@ -253,447 +158,327 @@ func toggle_pause() -> void:
 		hud.hide_pause()
 
 
-func _process_countdown(delta: float) -> void:
-	var before := int(ceil(countdown))
-	countdown -= delta
-	if countdown <= 0.0:
-		state = State.PLAYING
-		tick_accum = 0.0
-		hud.show_countdown("GO!")
-		go_timer = 0.55
-		Sfx.play("go")
+## 供测试与逐帧推进共用的入口。
+func advance(delta: float) -> void:
+	match state:
+		State.MENU:
+			_advance_menu(delta)
+		State.COUNTDOWN:
+			_advance_countdown(delta)
+		State.PLAYING:
+			_advance_playing(delta)
+		State.FALLING:
+			fall_left -= delta
+			if fall_left <= 0.0:
+				_finish_game()
+		_:
+			pass
+
+
+func _process(delta: float) -> void:
+	if auto_tick:
+		advance(delta)
+	if snake != null and not snake.cells.is_empty():
+		camera_rig.follow(
+			Game.cell_to_world(snake.cells[0]) + Vector3(0.0, 0.5, 0.0)
+			if state in [State.PLAYING, State.COUNTDOWN, State.PAUSED, State.FALLING, State.OVER]
+			else Vector3.ZERO,
+			delta
+		)
+
+
+func _advance_menu(delta: float) -> void:
+	if demo_respawn > 0.0:
+		demo_respawn -= delta
+		if demo_respawn <= 0.0:
+			_reset_snake()
+			return
+	_accum += delta
+	while _accum >= step_ms / 1000.0 and demo_respawn <= 0.0:
+		_accum -= step_ms / 1000.0
+		_demo_think()
+		_run_step(true)
+
+
+func _advance_countdown(delta: float) -> void:
+	countdown_left -= delta
+	if countdown_left <= 0.0:
+		begin_play()
 		return
-	var now := int(ceil(countdown))
-	if now != before and now >= 1:
-		hud.show_countdown(str(now))
-		Sfx.play("count")
+	hud.show_countdown(int(ceil(countdown_left / 0.8)))
 
 
-func _setup_board() -> void:
-	var layout := BoardLogic.build_layout(level_index, cols, rows)
-	walls = layout["walls"]
-	portals = layout["portals"]
-	BoardLogic.clear_spawn_row(walls, cols, rows)
+func _advance_playing(delta: float) -> void:
+	if star_left > 0.0:
+		star_left -= delta
+		food_view.set_urgent(star_left < STAR_URGENT)
+		if star_left <= 0.0:
+			star_cell = Vector2i(-999, -999)
+			food_view.configure("berry")
+			food_view.set_urgent(false)
+			_move_food_to_cell()
+	if auto_tick:
+		_accum += delta
+		var step_seconds := step_ms / 1000.0
+		while _accum >= step_seconds:
+			_accum -= step_seconds
+			_run_step(false)
+	food_view.position = Game.cell_to_world(_active_food_cell())
+	hud.update_game(
+		score,
+		snake.cells.size() + grow_debt,
+		_speed_level(),
+		maxf(star_left, 0.0) / STAR_LIFETIME,
+		star_left > 0.0
+	)
 
-	cells = BoardLogic.spawn_body(cols, rows)
-	previous_cells = cells.duplicate()
-	direction = Vector2i.RIGHT
-	queued.clear()
-	food_kind = ""
-	dead = false
 
-	board_view.configure(cols, rows, walls, portals, colors)
-	snake_view.configure(cols, rows, colors)
-	snake_view.update_snake(cells, cells, 1.0, direction, false, false)
-	food_view.configure(food_kind, colors)
-	rig.configure(cols, rows)
+func _active_food_cell() -> Vector2i:
+	return star_cell if star_left > 0.0 else food_cell
+
+
+func _speed_level() -> int:
+	return int((BASE_STEP_MS - step_ms) / STEP_RAMP_MS) + 1
+
+
+## 执行一步逻辑并返回结果；由节奏循环、演示与测试共同调用。
+func step_now() -> int:
+	_prev_cells = snake.cells.duplicate()
+	var next := snake.next_head()
+	var eats_berry := next == food_cell
+	var eats_star := star_left > 0.0 and next == star_cell
+	var grow := eats_berry or eats_star or grow_debt > 0
+	var tail := snake.cells[snake.cells.size() - 1]
+	if board.blocked(next):
+		return Step.DEAD
+	if snake.cells.has(next) and not (next == tail and not grow):
+		return Step.DEAD
+	snake.advance(grow)
+	if grow_debt > 0 and not (eats_berry or eats_star):
+		grow_debt -= 1
+
+	var result: int = Step.MOVED
+	if eats_berry:
+		result = Step.ATE_BERRY
+		score += BERRY_SCORE
+		berries_eaten += 1
+		step_ms = maxf(MIN_STEP_MS, BASE_STEP_MS - STEP_RAMP_MS * berries_eaten)
+		snake_view.pulse()
+		Sfx.play("eat")
+		_maybe_spawn_star()
+		_spawn_food()
+	elif eats_star:
+		result = Step.ATE_STAR
+		score += STAR_SCORE
+		grow_debt += STAR_GROW - 1
+		star_cell = Vector2i(-999, -999)
+		star_left = 0.0
+		step_ms = maxf(MIN_STEP_MS, step_ms - STEP_RAMP_MS * 3.0)
+		snake_view.pulse()
+		Sfx.play("star")
+		food_view.configure("berry")
+		_spawn_food()
+	last_result = result
+	return result
+
+
+## 一次节奏 tick：菜单演示死亡自动重生，对局死亡进入坠落或直接结算。
+func _run_step(demo: bool) -> int:
+	var result := step_now()
+	if result != Step.DEAD:
+		_sync_view()
+		return result
+	if demo:
+		demo_respawn = DEMO_RESPAWN
+		_accum = 0.0
+		_reset_snake()
+		return Step.DEAD
+	var next := snake.next_head()
+	if not board.in_bounds(next):
+		state = State.FALLING
+		fall_left = FALL_TIME
+		snake_view.begin_fall(snake.dir)
+	else:
+		camera_rig.shake(0.7)
+		_finish_game()
+	Sfx.play("death")
+	return Step.DEAD
+
+
+func _finish_game() -> void:
+	state = State.OVER
+	var record := score > SaveData.best
+	if record:
+		SaveData.best = score
+		SaveData.save_data()
+	hud.show_over(score, SaveData.best, record)
+
+
+func _sync_view() -> void:
+	var step_seconds := step_ms / 1000.0
+	var t := 0.0
+	if step_seconds > 0.0:
+		t = clampf(_accum / step_seconds, 0.0, 1.0)
+	snake_view.sync(snake.cells, _prev_cells, t)
+
+
+func _new_run() -> void:
+	board = Board.new()
+	island.rebuild(board)
+	_reset_snake()
+	score = 0
+	berries_eaten = 0
+	step_ms = BASE_STEP_MS
+	grow_debt = 0
+	star_cell = Vector2i(-999, -999)
+	star_left = 0.0
+	_accum = 0.0
+	demo_respawn = 0.0
+	snake_view.clear_all()
+	_spawn_food()
+	food_view.configure("berry")
+	food_view.set_urgent(false)
+	if snake != null:
+		_sync_view()
+
+
+func _reset_snake() -> void:
+	var start := Vector2i(Board.SIZE / 2 - 2, Board.SIZE / 2)
+	snake = SnakeLogic.new(start, Vector2i(1, 0), 3)
+	_prev_cells = snake.cells.duplicate()
 
 
 func _spawn_food() -> void:
 	var occupied := {}
-	for cell in cells:
+	for cell in snake.cells:
 		occupied[cell] = true
-	for wall in walls:
-		occupied[wall] = true
-	for portal in portals:
-		occupied[portal] = true
-
-	food_cell = BoardLogic.random_cell(cols, rows, occupied, rng)
-	if food_cell.x < 0:
-		food_cell = Vector2i.ZERO
-	food_kind = ""
-	if rng.randf() < POWERUP_CHANCE:
-		food_kind = POWERUPS[rng.randi_range(0, POWERUPS.size() - 1)]
-
-	food_view.configure(food_kind, colors)
-	food_view.position = cell_world(food_cell) + Vector3(0.0, 0.55, 0.0)
+	if star_left > 0.0:
+		occupied[star_cell] = true
+	food_cell = board.random_free_cell(rng, occupied)
+	_move_food_to_cell()
 
 
-# ---------------------------------------------------------------- 网格推进
-
-func _interval() -> float:
-	var base := float(speed_ms) / 1000.0
-	if effects.has("speed_up"):
-		return maxf(0.06, base * 0.65)
-	if effects.has("slow_down"):
-		return minf(0.6, base * 1.5)
-	return base
-
-
-func _tick() -> void:
-	previous_cells = cells.duplicate()
-
-	if not queued.is_empty():
-		var next_direction: Vector2i = queued.pop_front()
-		if next_direction != -direction:
-			direction = next_direction
-
-	var new_head: Vector2i = cells[0] + direction
-	if portals.has(new_head):
-		new_head = portals[new_head]
-		_burst(cell_world(cells[0]) + Vector3(0.0, 0.3, 0.0), colors["special"], 14, 4.0)
-		postfx.pulse(0.7)
-
-	if _blocked(new_head):
-		if shield_charge:
-			shield_charge = false
-			effects.erase("shield")
-			hud.set_effects(effects)
-			rig.add_shake(0.35)
-			postfx.pulse(0.9)
-			Sfx.play("shield")
-			return
-		_die()
+func _maybe_spawn_star() -> void:
+	if star_left > 0.0 or berries_eaten % BERRIES_PER_STAR != 0:
 		return
+	var occupied := {}
+	for cell in snake.cells:
+		occupied[cell] = true
+	occupied[food_cell] = true
+	star_cell = board.random_free_cell(rng, occupied)
+	if star_cell.x > -900:
+		star_left = STAR_LIFETIME
+		food_view.configure("star")
+		food_view.set_urgent(false)
+		_move_food_to_cell()
 
-	var ate := new_head == food_cell
-	if not ate and effects.has("magnet") and _manhattan(new_head, food_cell) <= 1:
-		ate = true
 
-	cells.insert(0, new_head)
-	if not ate:
-		cells.pop_back()
+func _move_food_to_cell() -> void:
+	food_view.position = Game.cell_to_world(_active_food_cell())
 
-	if not ate:
+
+## 自动驾驶：在可行方向里优先空旷、且靠近当前食物的走法。
+func _demo_think() -> void:
+	if snake == null:
 		return
-
-	var gain := 20 if effects.has("double") else 10
-	score += gain
-	if score > best:
-		best = score
-		SaveData.best = best
-
-	var world := cell_world(new_head) + Vector3(0.0, 0.3, 0.0)
-	_spawn_popup("+%d" % gain, world)
-	_burst(world, _food_color(), 24, 5.0)
-	rig.add_punch(0.9)
-	postfx.pulse(0.6)
-
-	if food_kind == "":
-		Sfx.play("eat")
-	else:
-		Sfx.play("powerup")
-		_activate(food_kind)
-		_spawn_popup(EFFECT_LABELS[food_kind], world + Vector3(0.0, 0.55, 0.0))
-
-	_spawn_food()
-
-
-func _blocked(head: Vector2i) -> bool:
-	if head.x < 0 or head.y < 0 or head.x >= cols or head.y >= rows:
-		return true
-	if walls.has(head):
-		return true
-	for i in range(0, cells.size() - 1):
-		if cells[i] == head:
-			return true
-	return false
+	var target := _active_food_cell()
+	var best_dir := snake.dir
+	var best_score := -1e9
+	var options := [snake.dir, _turn_left(snake.dir), _turn_right(snake.dir)]
+	for option: Vector2i in options:
+		var next := snake.cells[0] + option
+		var tail := snake.cells[snake.cells.size() - 1]
+		var eats := next == food_cell or (star_left > 0.0 and next == star_cell)
+		if board.blocked(next):
+			continue
+		if snake.cells.has(next) and not (next == tail and not eats):
+			continue
+		var freedom := 0
+		for around: Vector2i in [option, _turn_left(option), _turn_right(option)]:
+			var neighbor := next + around
+			if not board.blocked(neighbor) and not snake.cells.has(neighbor):
+				freedom += 1
+		var distance := float(absi(next.x - target.x) + absi(next.y - target.y))
+		var value := freedom * 2.2 - distance + rng.randf_range(0.0, 0.4)
+		if value > best_score:
+			best_score = value
+			best_dir = option
+	snake.queue_direction(best_dir)
 
 
-func _manhattan(a: Vector2i, b: Vector2i) -> int:
-	return absi(a.x - b.x) + absi(a.y - b.y)
+static func _turn_left(d: Vector2i) -> Vector2i:
+	return Vector2i(d.y, -d.x)
 
 
-func _die() -> void:
-	state = State.OVER
-	dead = true
-	SaveData.best = best
-	SaveData.save_data()
-	Sfx.play("death")
-	hud.flash(Color(colors["danger"], 0.55))
-	postfx.flash(colors["danger"], 0.4)
-	postfx.pulse(1.0)
-	postfx.set_desaturate(0.6)
-	rig.add_shake(1.1)
-	_burst(cell_world(cells[0]) + Vector3(0.0, 0.4, 0.0), colors["danger"], 40, 6.5)
-	snake_view.update_snake(previous_cells, cells, 1.0, direction, true, false)
+static func _turn_right(d: Vector2i) -> Vector2i:
+	return Vector2i(-d.y, d.x)
 
-	Engine.time_scale = 0.45
-	await get_tree().create_timer(0.5, true, false, true).timeout
-	Engine.time_scale = 1.0
-	if not is_inside_tree():
-		return
-	hud.show_game_over(score, best, score > _best_at_start and score > 0)
-
-
-func _activate(kind: String) -> void:
-	if kind == "speed_up":
-		effects.erase("slow_down")
-	elif kind == "slow_down":
-		effects.erase("speed_up")
-	effects[kind] = EFFECT_DURATIONS[kind]
-	if kind == "shield":
-		shield_charge = true
-	hud.set_effects(effects)
-
-
-func _tick_effects(delta: float) -> void:
-	if effects.is_empty():
-		return
-	var expired: Array[String] = []
-	for kind in effects:
-		effects[kind] = float(effects[kind]) - delta
-		if effects[kind] <= 0.0:
-			expired.append(kind)
-	for kind in expired:
-		effects.erase(kind)
-		if kind == "shield":
-			shield_charge = false
-
-
-# ---------------------------------------------------------------- 输入
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		_handle_key(event.keycode)
-	elif event is InputEventMouseButton:
-		_handle_mouse(event)
-	elif event is InputEventScreenTouch:
-		if event.pressed:
-			_touch_origin = event.position
-		else:
-			_swipe(_touch_origin, event.position)
-	elif event is InputEventScreenDrag and not event.pressed:
-		pass
-
-
-func _handle_mouse(event: InputEventMouseButton) -> void:
-	match event.button_index:
-		MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed:
-				rig.zoom(-1)
-		MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed:
-				rig.zoom(1)
-		MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				_touch_origin = event.position
-			else:
-				_swipe(_touch_origin, event.position)
-
-
-func _handle_key(keycode: int) -> void:
-	match keycode:
-		KEY_UP, KEY_W:
-			_queue(Vector2i.UP)
-		KEY_DOWN, KEY_S:
-			_queue(Vector2i.DOWN)
-		KEY_LEFT, KEY_A:
-			_queue(Vector2i.LEFT)
-		KEY_RIGHT, KEY_D:
-			_queue(Vector2i.RIGHT)
-		KEY_SPACE:
-			if state == State.PLAYING or state == State.PAUSED:
-				toggle_pause()
-		KEY_ESCAPE:
-			if state == State.PLAYING or state == State.PAUSED:
-				toggle_pause()
-			elif state == State.OVER:
-				enter_menu()
-		KEY_ENTER, KEY_KP_ENTER:
-			if state == State.MENU or state == State.OVER:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	match state:
+		State.MENU:
+			if key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
 				start_game()
-		KEY_R:
-			if state != State.MENU:
+		State.PLAYING, State.COUNTDOWN:
+			_handle_play_key(key)
+		State.PAUSED:
+			if key.physical_keycode in [KEY_ESCAPE, KEY_SPACE, KEY_P]:
+				toggle_pause()
+			elif key.physical_keycode == KEY_R:
 				start_game()
+		State.OVER:
+			if key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_R]:
+				start_game()
+	match key.physical_keycode:
 		KEY_M:
-			_toggle_mute()
+			SaveData.muted = not SaveData.muted
+			SaveData.save_data()
+			Sfx.set_muted(SaveData.muted)
+			hud.set_muted(SaveData.muted)
 
 
-func _queue(new_direction: Vector2i) -> void:
-	if state != State.COUNTDOWN and state != State.PLAYING:
+func _handle_play_key(key: InputEventKey) -> void:
+	match key.physical_keycode:
+		KEY_ESCAPE, KEY_SPACE, KEY_P:
+			if state == State.PLAYING:
+				toggle_pause()
+			return
+		KEY_R:
+			start_game()
+			return
+		KEY_UP, KEY_W:
+			_queue_camera_relative("up")
+		KEY_DOWN, KEY_S:
+			_queue_camera_relative("down")
+		KEY_LEFT, KEY_A:
+			_queue_camera_relative("left")
+		KEY_RIGHT, KEY_D:
+			_queue_camera_relative("right")
+
+
+## 把屏幕方向的转向意图映射到网格方向（以相机朝向为基准）。
+func _queue_camera_relative(orient: String) -> void:
+	if camera_rig == null or snake == null:
 		return
-	var last := direction
-	if not queued.is_empty():
-		last = queued[queued.size() - 1]
-	if new_direction == last or new_direction == -last:
-		return
-	if queued.size() >= 2:
-		queued.pop_back()
-	queued.append(new_direction)
+	var forward := _snap_axis(camera_rig.flat_forward())
+	var left := Vector2i(forward.y, -forward.x)
+	var d := forward
+	match orient:
+		"up":
+			d = forward
+		"down":
+			d = -forward
+		"left":
+			d = left
+		"right":
+			d = -left
+	snake.queue_direction(d)
 
 
-func _swipe(from: Vector2, to: Vector2) -> void:
-	var delta := to - from
-	if delta.length() < 32.0:
-		return
-	if absf(delta.x) > absf(delta.y):
-		_queue(Vector2i.RIGHT if delta.x > 0.0 else Vector2i.LEFT)
-	else:
-		_queue(Vector2i.DOWN if delta.y > 0.0 else Vector2i.UP)
-
-
-# ---------------------------------------------------------------- 设置
-
-func _cycle_option(key: String) -> void:
-	match key:
-		"size":
-			var size_index := SIZES.find(cols)
-			size_index = (size_index + 1) % SIZES.size()
-			cols = SIZES[size_index]
-			rows = cols
-			SaveData.board_size = cols
-		"speed":
-			var speed_index := SPEEDS.find(speed_ms)
-			speed_index = (speed_index + 1) % SPEEDS.size()
-			speed_ms = SPEEDS[speed_index]
-			SaveData.speed_ms = speed_ms
-		"level":
-			level_index = (level_index + 1) % BoardLogic.level_count()
-			SaveData.level = level_index
-	SaveData.save_data()
-	_setup_board()
-	_spawn_food()
-	_update_menu_texts()
-	hud.set_best(best)
-
-
-func _update_menu_texts() -> void:
-	var size_index := SIZES.find(cols)
-	var speed_index := SPEEDS.find(speed_ms)
-	hud.set_option("size", "棋盘大小 · %s" % SIZE_LABELS[maxi(size_index, 0)])
-	hud.set_option("speed", "移动速度 · %s" % SPEED_LABELS[maxi(speed_index, 0)])
-	hud.set_option("level", "关卡 · %s" % BoardLogic.LEVEL_NAMES[level_index])
-	hud.set_level_description(
-		"%s —— %s" % [
-			BoardLogic.LEVEL_NAMES[level_index],
-			BoardLogic.LEVEL_DESCRIPTIONS[level_index],
-		]
-	)
-
-
-func _toggle_mute() -> void:
-	SaveData.muted = not SaveData.muted
-	SaveData.save_data()
-	Sfx.set_muted(SaveData.muted)
-	hud.set_muted(SaveData.muted)
-
-
-func _apply_theme() -> void:
-	colors = Palette.colors()
-
-	hud.apply_theme(colors)
-	postfx.configure(colors, not _is_forward_plus())
-	if is_node_ready():
-		board_view.configure(cols, rows, walls, portals, colors)
-		snake_view.configure(cols, rows, colors)
-		food_view.configure(food_kind, colors)
-
-
-# ---------------------------------------------------------------- HUD 与特效
-
-func _update_hud(delta: float) -> void:
-	hud_accum += delta
-	if hud_accum < 0.1:
-		return
-	hud_accum = 0.0
-	hud.update_stats(score, best, cells.size())
-	hud.set_effects(effects)
-
-
-## 开局一次性建好飘字与爆散粒子池，运行时只改参数复用，避免吃食物时卡帧。
-func _warm_effects() -> void:
-	for i in POPUP_POOL_SIZE:
-		var label := Label3D.new()
-		label.font = UiFont.get_font()
-		label.font_size = 64
-		label.pixel_size = 0.006
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		label.outline_size = 12
-		label.visible = false
-		add_child(label)
-		_popup_pool.append(label)
-
-	for i in BURST_POOL_SIZE:
-		var particles := GPUParticles3D.new()
-		particles.amount = BURST_AMOUNT
-		particles.lifetime = 0.75
-		particles.one_shot = true
-		particles.explosiveness = 1.0
-		particles.emitting = false
-
-		var process := ParticleProcessMaterial.new()
-		process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		process.emission_sphere_radius = 0.22
-		process.direction = Vector3(0.0, 1.0, 0.0)
-		process.spread = 180.0
-		process.initial_velocity_min = 1.75
-		process.initial_velocity_max = 5.0
-		process.gravity = Vector3(0.0, -2.5, 0.0)
-		process.scale_min = 0.6
-		process.scale_max = 1.5
-		particles.process_material = process
-
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.05
-		mesh.height = 0.1
-		var material := StandardMaterial3D.new()
-		material.emission_enabled = true
-		material.emission_energy_multiplier = 3.5
-		mesh.material = material
-		particles.draw_pass_1 = mesh
-
-		add_child(particles)
-		_burst_pool.append(particles)
-
-
-func _spawn_popup(text: String, world: Vector3) -> void:
-	var label := _popup_pool[_popup_index]
-	_popup_index = (_popup_index + 1) % _popup_pool.size()
-
-	if label.has_meta("fx_tween"):
-		var running: Variant = label.get_meta("fx_tween")
-		if running is Tween and running.is_valid():
-			running.kill()
-
-	label.text = text
-	label.outline_modulate = Color(colors["bg_bottom"], 0.95)
-	label.modulate = colors["accent"]
-	label.position = world + Vector3(0.0, 1.0, 0.0)
-	label.visible = true
-
-	var tween := label.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + 1.0, 0.8) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(label, "modulate:a", 0.0, 0.7).set_delay(0.3)
-	tween.chain().tween_callback(_hide_popup.bind(label))
-	label.set_meta("fx_tween", tween)
-
-
-func _hide_popup(label: Label3D) -> void:
-	label.visible = false
-
-
-func _burst(world: Vector3, color: Color, amount: int, speed: float) -> void:
-	var particles := _burst_pool[_burst_index]
-	_burst_index = (_burst_index + 1) % _burst_pool.size()
-
-	particles.position = world
-	particles.amount = maxi(amount, 1)
-	particles.emitting = true
-	particles.restart()
-
-	var process := particles.process_material as ParticleProcessMaterial
-	process.initial_velocity_min = speed * 0.35
-	process.initial_velocity_max = speed
-
-	var mesh := particles.draw_pass_1 as SphereMesh
-	var material := mesh.material as StandardMaterial3D
-	material.albedo_color = color
-	material.emission = color
-
-
-func _food_color() -> Color:
-	if food_kind == "":
-		return colors["food"]
-	return POWERUP_COLORS.get(food_kind, colors["accent"])
-
-
-func cell_world(cell: Vector2i) -> Vector3:
-	return Vector3(
-		cell.x + 0.5 - cols * 0.5,
-		BODY_Y,
-		cell.y + 0.5 - rows * 0.5
-	)
+static func _snap_axis(v: Vector2) -> Vector2i:
+	if absf(v.x) >= absf(v.y):
+		return Vector2i(1 if v.x > 0.0 else -1, 0)
+	return Vector2i(0, 1 if v.y > 0.0 else -1)

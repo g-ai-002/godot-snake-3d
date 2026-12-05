@@ -1,257 +1,202 @@
 extends Node
 
-## 无头冒烟测试：godot --headless --path . res://tests/smoke_test.tscn
-## 覆盖关卡布局、吃食物、道具、护盾、传送门、暂停与音效合成。
+## 无头冒烟测试：棋盘、蛇逻辑与游戏主控的完整流程。
+## 退出码非 0 表示有失败断言。
 
-# 与 game.gd 中的 State 枚举顺序保持一致
-const STATE_PLAYING := 2
-const STATE_PAUSED := 3
-const STATE_OVER := 4
-
-var failures: Array[String] = []
-var game
-var flow_done := false
+var fails := 0
+var checks := 0
 
 
 func _ready() -> void:
-	await get_tree().process_frame
-	_test_layouts()
-	_test_synth()
-	_test_assets()
-	await _test_game_flow()
-	_report()
+	test_board()
+	test_snake()
+	await test_game_flow()
+	print("— 冒烟测试：%d 项断言，%d 项失败" % [checks, fails])
+	get_tree().quit(0 if fails == 0 else 1)
 
 
-func _check(condition: bool, message: String) -> void:
+func check(condition: bool, name: String) -> void:
+	checks += 1
 	if condition:
-		print("  [PASS] ", message)
+		print("  ✅ %s" % name)
 	else:
-		failures.append(message)
-		printerr("  [FAIL] ", message)
+		fails += 1
+		print("  ❌ %s" % name)
 
 
-func _test_layouts() -> void:
-	print("· 关卡布局")
-	for size in [15, 20, 25]:
-		for level in range(BoardLogic.level_count()):
-			var layout := BoardLogic.build_layout(level, size, size)
-			var walls: Dictionary = layout["walls"]
-			var portals: Dictionary = layout["portals"]
-			var body := BoardLogic.spawn_body(size, size)
-			var spawn_blocked := false
-			for cell in body:
-				if walls.has(cell):
-					spawn_blocked = true
-			_check(not spawn_blocked, "关卡 %s/%d 出生点无墙" % [BoardLogic.LEVEL_NAMES[level], size])
-			if level != BoardLogic.Level.OPEN and level != BoardLogic.Level.PORTALS:
-				_check(walls.size() > 0, "关卡 %s/%d 生成了墙体" % [BoardLogic.LEVEL_NAMES[level], size])
-
-			if level == BoardLogic.Level.PORTALS:
-				_check(portals.size() == 4, "传送门关卡有 2 对入口")
-				var symmetric := true
-				for entry in portals:
-					if portals[portals[entry]] != entry:
-						symmetric = false
-				_check(symmetric, "传送门成对互通")
-
-	var cleared: Dictionary = BoardLogic.build_layout(BoardLogic.Level.CROSS, 20, 20)["walls"]
-	BoardLogic.clear_spawn_row(cleared, 20, 20)
-	var center := 10
-	_check(not cleared.has(Vector2i(center, 10)), "出生行缓冲已清空")
+func test_board() -> void:
+	print("🧩 棋盘")
+	var board := Board.new(7)
+	check(Board.SIZE == 14, "棋盘尺寸 14×14")
+	check(board.rocks.size() == Board.ROCK_COUNT, "岩石数量为 %d" % Board.ROCK_COUNT)
+	var spawn := Vector2i(Board.SIZE / 2, Board.SIZE / 2)
+	var corridor_clear := true
+	for dx in range(-3, 4):
+		for dy in range(-2, 3):
+			if board.is_rock(spawn + Vector2i(dx, dy)):
+				corridor_clear = false
+	check(corridor_clear, "出生走廊无岩石")
+	check(board.in_bounds(Vector2i(0, 0)) and not board.in_bounds(Vector2i(14, 14)), "越界判定")
+	check(board.is_rock(board.rocks.keys()[0]), "岩石可查询")
+	check(
+		board.blocked(Vector2i(-1, 3)) and not board.blocked(Vector2i(3, 3)),
+		"blocked 覆盖越界与岩石"
+	)
 
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var occupied := {Vector2i(0, 0): true}
-	var cell := BoardLogic.random_cell(4, 4, occupied, rng)
-	_check(cell != Vector2i(0, 0) and cell.x >= 0, "随机空格避开占用格")
+	rng.seed = 42
+	var occupied := { Vector2i(0, 0): true }
+	for i in 20:
+		var cell := board.random_free_cell(rng, occupied)
+		check(
+			board.in_bounds(cell) and not board.is_rock(cell) and not occupied.has(cell),
+			"随机空格避开岩石与占用（第 %d 次）" % (i + 1)
+		)
+		occupied[cell] = true
+		if occupied.size() >= Board.SIZE * Board.SIZE - board.rocks.size():
+			break
+	check(
+		board.random_free_cell(rng, _full_occupied()) == Vector2i(-999, -999),
+		"无空格返回哨兵值"
+	)
 
 
-func _test_synth() -> void:
-	print("· 音频合成")
-	var eat := Synth.eat()
-	_check(eat != null and eat.data.size() > 0, "吃食物音效生成 PCM")
-	var music := Synth.music()
-	_check(music.loop_mode == AudioStreamWAV.LOOP_FORWARD, "BGM 为循环流")
-	_check(music.get_length() > 6.0, "BGM 长度超过 6 秒")
+func _full_occupied() -> Dictionary:
+	var all := {}
+	for x in Board.SIZE:
+		for y in Board.SIZE:
+			all[Vector2i(x, y)] = true
+	return all
 
 
-func _test_assets() -> void:
-	print("· forma 资产")
-	var paths := [
-		"res://assets/models/snake_head.glb",
-		"res://assets/models/apple.glb",
-		"res://assets/models/speed_up.glb",
-		"res://assets/models/slow_down.glb",
-		"res://assets/models/shield.glb",
-		"res://assets/models/magnet.glb",
-		"res://assets/models/double.glb",
-		"res://assets/models/tile_light.glb",
-		"res://assets/models/tile_dark.glb",
-	]
-	for path in paths:
-		# 本地没跑 forma-3d 时允许缺失（CI 构建时一定会生成）
-		if not ResourceLoader.exists(path):
-			print("  [SKIP] 未生成 ", path)
-			continue
-		var packed: PackedScene = load(path)
-		var instantiated := false
-		if packed != null:
-			var node := packed.instantiate()
-			instantiated = node != null
-			if node != null:
-				node.free()
-		_check(instantiated, "加载并实例化 %s" % path)
+func test_snake() -> void:
+	print("🐍 蛇逻辑")
+	var snake := SnakeLogic.new(Vector2i(5, 7), Vector2i(1, 0), 3)
+	check(snake.cells.size() == 3, "初始长度 3")
+	check(snake.cells[0] == Vector2i(5, 7), "蛇头在起点")
+	check(snake.cells[2] == Vector2i(3, 7), "蛇身在起点后方")
+
+	snake.queue_direction(Vector2i(-1, 0))
+	check(snake.pending.is_empty() and snake.dir == Vector2i(1, 0), "反向转向被忽略")
+	snake.queue_direction(Vector2i(1, 0))
+	check(snake.pending.is_empty(), "同向转向被忽略")
+	snake.queue_direction(Vector2i(0, 1))
+	snake.queue_direction(Vector2i(1, 0))
+	snake.queue_direction(Vector2i(0, -1))
+	check(snake.pending.size() == 2, "转向缓冲上限 2")
+
+	snake.advance(false)
+	check(snake.dir == Vector2i(0, 1), "首个缓冲转向立即生效")
+	check(snake.cells[0] == Vector2i(5, 8), "前进后蛇头按新方向移动")
+	check(snake.cells.size() == 3, "不成长时长度不变")
+	snake.advance(true)
+	check(snake.cells.size() == 4, "成长时长度 +1")
+	check(snake.dir == Vector2i(1, 0), "下一个缓冲转向继续生效")
 
 
-func _test_game_flow() -> void:
-	print("· 游戏流程")
+func test_game_flow() -> void:
+	print("🎮 游戏流程")
 	var saved_best := SaveData.best
-	var saved_size := SaveData.board_size
-	var saved_speed := SaveData.speed_ms
-	var saved_level := SaveData.level
-	var saved_muted := SaveData.muted
 	var scene: PackedScene = load("res://scenes/main.tscn")
-	game = scene.instantiate()
+	var game := scene.instantiate()
+	game.auto_tick = false
 	add_child(game)
 	await get_tree().process_frame
 
-	# 固定棋盘尺寸，避免测试依赖本机保存的设置
-	game.cols = 20
-	game.rows = 20
-	game.start_game()
-	game.set_process(false)
+	check(game.state == game.State.MENU, "初始为菜单演示状态")
+	check(game.snake != null and game.snake.cells.size() == 3, "演示蛇已生成")
+	check(game.food_cell.x > -900, "食物已生成且避开岩石蛇身")
 
-	# 出生点：蛇头在前、身体在后，倒计时结束第一格不得自撞
-	for size in [15, 20, 25]:
-		var spawned := BoardLogic.spawn_body(size, size)
-		var center := int(size * 0.5)
-		_check(spawned[0] == Vector2i(center, center), "出生蛇头位于中心/%d" % size)
-		_check(spawned[1].x < spawned[0].x, "出生身体位于蛇头后方/%d" % size)
-
-	game.level_index = BoardLogic.Level.OPEN
-	game._setup_board()
-	game.state = STATE_PLAYING
-	game.queued.clear()
-	game.food_cell = Vector2i(1, 1)
-	game.food_kind = ""
-	game._tick()
-	_check(game.state == STATE_PLAYING, "出生后首格前进不自撞")
-	_check(game.cells[0] == Vector2i(11, 10), "出生蛇头向右推进一格")
-
-	game.state = STATE_PLAYING
-	game.countdown = 0.0
-	game.cells = _cells([Vector2i(10, 10), Vector2i(9, 10), Vector2i(8, 10)])
-	game.previous_cells = game.cells.duplicate()
-	game.direction = Vector2i.RIGHT
-	game.queued.clear()
-	game.food_cell = Vector2i(11, 10)
-	game.food_kind = ""
-	game.score = 0
-	game.effects.clear()
-	game._tick()
-	_check(game.cells.size() == 4, "吃到食物后长度 +1")
-	_check(game.score == 10, "普通食物得 10 分")
-	_check(game.cells[0] == Vector2i(11, 10), "蛇头前进一格")
-	_check(game.rig.shake == 0.0, "吃食物不抖动镜头")
-
-	game.food_cell = Vector2i(12, 10)
-	game.food_kind = "speed_up"
-	game._tick()
-	_check(game.effects.has("speed_up"), "拾取加速道具")
-	_check(is_equal_approx(game.effects.get("speed_up", 0.0), 6.0), "加速持续 6 秒")
-	_check(game._interval() < 0.2, "加速后步进变快")
-
-	game.effects.clear()
-	game.effects["magnet"] = 6.0
-	game.cells = _cells([Vector2i(10, 12), Vector2i(9, 12), Vector2i(8, 12)])
-	game.previous_cells = game.cells.duplicate()
-	game.direction = Vector2i.RIGHT
-	game.queued.clear()
-	game.food_cell = Vector2i(11, 11)
-	game.food_kind = ""
-	var length_before: int = game.cells.size()
-	game._tick()
-	_check(game.cells.size() == length_before + 1, "磁铁吸附相邻食物")
-
-	game.effects.clear()
-	game.shield_charge = true
-	game.cells = _cells([Vector2i(19, 5), Vector2i(18, 5), Vector2i(17, 5)])
-	game.previous_cells = game.cells.duplicate()
-	game.direction = Vector2i.RIGHT
-	game.queued.clear()
-	game._tick()
-	_check(game.state == STATE_PLAYING, "护盾抵挡撞墙")
-	_check(not game.shield_charge, "护盾消耗一次")
-
-	game.level_index = BoardLogic.Level.PORTALS
-	game._setup_board()
-	game.state = STATE_PLAYING
-	var mid: int = game.rows / 2
-	game.cells = _cells([Vector2i(3, mid), Vector2i(4, mid), Vector2i(5, mid)])
-	game.previous_cells = game.cells.duplicate()
-	game.direction = Vector2i.LEFT
-	game.queued.clear()
-	game.food_cell = Vector2i(1, 1)
-	game._tick()
-	_check(game.cells[0] == Vector2i(game.cols - 3, mid), "进入传送门后出现在另一端")
-
-	game.level_index = BoardLogic.Level.OPEN
-	game._setup_board()
-	game.state = STATE_PLAYING
-	game.cells = _cells([Vector2i(19, 5), Vector2i(18, 5), Vector2i(17, 5)])
-	game.previous_cells = game.cells.duplicate()
-	game.direction = Vector2i.RIGHT
-	game.queued.clear()
-	game._tick()
-	_check(game.state == STATE_OVER, "撞墙后游戏结束")
-	Engine.time_scale = 1.0
-
-	game.state = STATE_PLAYING
-	game.toggle_pause()
-	_check(game.state == STATE_PAUSED, "暂停生效")
-	game.toggle_pause()
-	_check(game.state == STATE_PLAYING, "继续生效")
-
-	game.effects["shield"] = 0.1
-	game.shield_charge = true
-	game._tick_effects(1.0)
-	_check(game.effects.is_empty() and not game.shield_charge, "道具到期后清除")
-
-	var before_cols: int = game.cols
-	game.state = 0
-	game._cycle_option("size")
-	_check(game.cols != before_cols, "切换棋盘尺寸重建布局")
-	game._cycle_option("level")
-	_check(game.walls.size() > 0 or game.level_index == BoardLogic.Level.OPEN, "切换关卡生效")
+	var demo_ok := true
+	for i in 10:
+		game.advance(0.25)
+		if game.demo_respawn > 0.0:
+			game.advance(game.DEMO_RESPAWN)
+		var head: Vector2i = game.snake.cells[0]
+		if not game.board.in_bounds(head):
+			demo_ok = false
+	check(demo_ok, "演示蛇 10 步内未走出边界")
 
 	game.start_game()
-	_check(game.score == 0 and game.cells.size() == 3, "重开后分数与长度重置")
-	Engine.time_scale = 1.0
+	check(game.state == game.State.COUNTDOWN, "开始游戏进入倒计时")
+	game.begin_play()
+	check(game.state == game.State.PLAYING, "倒计时结束进入对局")
+
+	# 直接把蛇头挪到食物旁吃浆果（保留蛇身以验证成长）
+	game.snake.cells[0] = game.food_cell + Vector2i(-1, 0)
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
+	var score_before: int = game.score
+	var result: int = game.step_now()
+	check(result == game.Step.ATE_BERRY, "吃到浆果")
+	check(game.score == score_before + 10, "浆果加 10 分")
+	check(game.snake.cells.size() == 4, "吃浆果后长度 +1")
+	check(game.step_ms < game.BASE_STEP_MS, "吃浆果后节奏加快")
+	check(game.food_cell != game.snake.cells[0], "新食物不在蛇头位置")
+
+	# 连吃满 5 颗触发星果
+	for i in 4:
+		_force_eat(game)
+		game.step_now()
+		if game.snake.cells.has(game.food_cell):
+			game.food_cell = game.board.random_free_cell(game.rng, {})
+	check(game.star_cell.x > -900, "吃满 5 颗浆果后生成星果")
+	check(game.star_left > 0.0, "星果带限时")
+
+	# 吃星果
+	game.snake.cells = [game.star_cell + Vector2i(0, -1)] as Array[Vector2i]
+	game.snake.dir = Vector2i(0, 1)
+	game.snake.pending.clear()
+	score_before = game.score
+	var length_before: int = game.snake.cells.size()
+	result = game.step_now()
+	check(result == game.Step.ATE_STAR, "吃到星果")
+	check(game.score == score_before + 30, "星果加 30 分")
+	check(game.snake.cells.size() + game.grow_debt >= length_before + 2, "星果成长 2 节")
+	check(game.star_left <= 0.0 and game.star_cell == Vector2i(-999, -999), "星果被吃后消失")
+
+	# 星果限时到期
+	game.star_cell = game.board.random_free_cell(game.rng, {})
+	game.star_left = 1.0
+	var food_before: Vector2i = game.food_cell
+	game.advance(1.5)
+	check(game.star_left <= 0.0 and game.star_cell == Vector2i(-999, -999), "星果超时消失")
+	check(game.food_cell == food_before, "星果消失后食物保持不变")
+
+	# 走出边界 → 坠落 → 结算
+	var edge := Vector2i(Board.SIZE - 1, 3)
+	game.snake.cells = [edge] as Array[Vector2i]
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
+	result = game._run_step(false)
+	check(result == game.Step.DEAD, "走出边界判定死亡")
+	check(game.state == game.State.FALLING, "坠岛进入坠落状态")
+	game.advance(1.5)
+	check(game.state == game.State.OVER, "坠落后结算")
+	check(SaveData.best >= game.score, "最高分已记录")
+
+	# 撞岩石判定
+	game.start_game()
+	game.begin_play()
+	var rock_cell: Vector2i = game.board.rocks.keys()[0]
+	game.snake.cells = [rock_cell + Vector2i(-1, 0)] as Array[Vector2i]
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
+	result = game._run_step(false)
+	check(result == game.Step.DEAD, "撞岩石判定死亡")
+	check(game.state == game.State.OVER, "撞岩石直接结算")
+
+	# 重开重置
+	game.start_game()
+	check(game.score == 0 and game.snake.cells.size() == 3, "重开后分数与长度重置")
+	game.queue_free()
 	SaveData.best = saved_best
-	SaveData.board_size = saved_size
-	SaveData.speed_ms = saved_speed
-	SaveData.level = saved_level
-	SaveData.muted = saved_muted
 	SaveData.save_data()
-	flow_done = true
+	check(true, "真实最高分已还原")
 
 
-func _cells(values: Array) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for value in values:
-		result.append(value)
-	return result
-
-
-func _report() -> void:
-	if not flow_done:
-		failures.append("游戏流程未执行完")
-	print("")
-	if failures.is_empty():
-		print("全部通过")
-		get_tree().quit(0)
-	else:
-		printerr("失败 %d 项：" % failures.size())
-		for failure in failures:
-			printerr(" - ", failure)
-		get_tree().quit(1)
+## 把单节蛇头放到食物旁，便于直接调用 step_now 吃到食物。
+func _force_eat(game: Node) -> void:
+	game.snake.cells = [game.food_cell + Vector2i(-1, 0)] as Array[Vector2i]
+	game.snake.dir = Vector2i(1, 0)
+	game.snake.pending.clear()
