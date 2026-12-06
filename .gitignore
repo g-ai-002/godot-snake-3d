@@ -13,8 +13,9 @@ build/
 Thumbs.db
 *.tmp
 
-# CI 生成的中文字体子集（不入库）
-assets/fonts/
+# CI 生成的中文字体子集（不入库，仅保留 OFL 许可）
+assets/fonts/*
+!assets/fonts/OFL.txt
 
 # CI 生成的 3D 资产（tools/snake.forma 构建时生成，不入库）
 assets/models/

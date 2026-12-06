@@ -7,7 +7,7 @@
 
 脚本优先使用 Runner 预装的 Noto Sans SC（如 Gitea Runner 镜像），没有则缓存下载
 （约 8MB），按项目源码里出现的字符裁剪，输出 assets/fonts/web_cjk.otf
-（通常几百 KB）与 OFL.txt 许可。
+（通常几百 KB）。OFL.txt 许可以仓库文件 assets/fonts/OFL.txt 为准，不再联网下载。
 """
 
 from __future__ import annotations
@@ -36,7 +36,6 @@ if os.name == "nt":
         / "NotoSansSC-Regular.otf"
     )
 
-LICENSE_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/OFL.txt"
 FALLBACK_CHARS = (
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz "
     ".,:;!?+-*/()[]{}<>\"'/\\|@#$%^&*=_~`\n"
@@ -85,8 +84,6 @@ def main() -> int:
             else:
                 download(FONT_URL, font_path)
         tmp_path = Path(tmp)
-        download(LICENSE_URL, output_dir / "OFL.txt")
-
         text = collect_text()
         chars_path = tmp_path / "chars.txt"
         chars_path.write_text(text, encoding="utf-8")
