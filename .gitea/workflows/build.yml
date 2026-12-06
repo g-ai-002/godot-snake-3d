@@ -209,9 +209,8 @@ jobs:
       - name: 🔠 生成 Web 中文字体子集
         run: |
           set -euo pipefail
-          python3 -m venv /tmp/fonttools-venv
-          /tmp/fonttools-venv/bin/pip install --quiet --disable-pip-version-check fonttools
-          /tmp/fonttools-venv/bin/python tools/subset_web_font.py
+          pip install --quiet --disable-pip-version-check fonttools
+          python3 tools/subset_web_font.py
           ls -lh assets/fonts
 
       - name: 📥 导入资源
