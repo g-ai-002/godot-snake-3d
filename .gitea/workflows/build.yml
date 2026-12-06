@@ -209,8 +209,16 @@ jobs:
       - name: 🔠 生成 Web 中文字体子集
         run: |
           set -euo pipefail
-          pip install --quiet --disable-pip-version-check fonttools
-          python3 tools/subset_web_font.py
+          python_bin=python3
+          if "$python_bin" -c 'import fontTools' >/dev/null 2>&1; then
+            echo "✅ 使用 Runner 预装的 fonttools: $("$python_bin" -c 'import fontTools; print(fontTools.version)')"
+          else
+            echo "⏳ Runner 未预装 fonttools，改用临时 venv 安装"
+            python3 -m venv /tmp/fonttools-venv
+            /tmp/fonttools-venv/bin/pip install --quiet --disable-pip-version-check "fonttools==4.69.1"
+            python_bin=/tmp/fonttools-venv/bin/python
+          fi
+          "$python_bin" tools/subset_web_font.py
           ls -lh assets/fonts
 
       - name: 📥 导入资源

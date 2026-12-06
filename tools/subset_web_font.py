@@ -5,12 +5,14 @@
     python -m pip install fonttools
     python tools/subset_web_font.py
 
-脚本会缓存下载 Noto Sans SC（约 8MB），按项目源码里出现的字符裁剪，
-输出 assets/fonts/web_cjk.otf（通常几百 KB）与 OFL.txt 许可。
+脚本优先使用 Runner 预装的 Noto Sans SC（如 Gitea Runner 镜像），没有则缓存下载
+（约 8MB），按项目源码里出现的字符裁剪，输出 assets/fonts/web_cjk.otf
+（通常几百 KB）与 OFL.txt 许可。
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -18,11 +20,22 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE_DIR = Path(tempfile.gettempdir()) / "godot_snake_web_font"
+CACHE_DIR = Path(tempfile.gettempdir()) / "font-cache" / "noto-sans-sc"
 FONT_URL = (
     "https://raw.githubusercontent.com/notofonts/noto-cjk/main/"
     "Sans/SubsetOTF/SC/NotoSansSC-Regular.otf"
 )
+SYSTEM_FONT_CANDIDATES = [
+    Path("/usr/local/share/fonts/opentype/noto/NotoSansSC-Regular.otf"),
+    Path("/usr/share/fonts/opentype/noto/NotoSansSC-Regular.otf"),
+]
+if os.name == "nt":
+    SYSTEM_FONT_CANDIDATES.append(
+        Path(os.environ.get("WINDIR", "C:/Windows"))
+        / "Fonts"
+        / "NotoSansSC-Regular.otf"
+    )
+
 LICENSE_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/OFL.txt"
 FALLBACK_CHARS = (
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz "
@@ -60,10 +73,18 @@ def main() -> int:
     output = output_dir / "web_cjk.otf"
 
     with tempfile.TemporaryDirectory() as tmp:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        font_path = CACHE_DIR / "NotoSansSC-Regular.otf"
+        system_font = next((p for p in SYSTEM_FONT_CANDIDATES if p.exists()), None)
+        if system_font is not None:
+            font_path = system_font
+            print(f"📦 使用系统预装的源字体: {font_path}")
+        else:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            font_path = CACHE_DIR / "NotoSansSC-Regular.otf"
+            if font_path.exists():
+                print(f"📦 使用缓存的源字体: {font_path}")
+            else:
+                download(FONT_URL, font_path)
         tmp_path = Path(tmp)
-        download(FONT_URL, font_path)
         download(LICENSE_URL, output_dir / "OFL.txt")
 
         text = collect_text()
