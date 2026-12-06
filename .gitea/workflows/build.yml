@@ -15,7 +15,7 @@ env:
 
 jobs:
   metadata:
-    runs-on: ubuntu-godot
+    runs-on: ubuntu-latest
     name: 📋 准备版本信息
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
@@ -448,7 +448,7 @@ jobs:
   release:
     needs: [ metadata, build-windows, build-web ]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-godot
+    runs-on: ubuntu-latest
     name: 🚀 创建 Gitea Release
     permissions:
       contents: write
